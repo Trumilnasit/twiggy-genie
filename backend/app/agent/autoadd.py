@@ -6,6 +6,7 @@ re-checks every rule, so this only fills the gap the model left; it never bypass
 import re
 
 from app.agent import grounding
+from app.agent.declines import split_query
 
 ORDER_REQUEST = re.compile(
     r"\b(order|get me|get us|i want|i'd like|i would like|add|book|khila|khilao|mangwa|mangwao|mangao|chahiye|bhej|bhejo)\b"
@@ -47,7 +48,8 @@ def _number_after(pattern: str, text: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def pick_dish(search: dict, text: str, queries: list[str]) -> tuple[dict, dict, int] | None:
+def pick_dish(search: dict, text: str, queries: list[str], min_spice: int = MIN_SPICY,
+              check_eta: bool = True) -> tuple[dict, dict, int] | None:
     """(restaurant, dish, quantity) for the best safe dish in the search that fits the message, else None.
     Restaurants and their dishes are already in the server's fixed ranking, so the first fit wins.
     Words of the message that the model also searched for must appear in the dish name; other words of the message
@@ -67,9 +69,9 @@ def pick_dish(search: dict, text: str, queries: list[str]) -> tuple[dict, dict, 
         for dish in restaurant.get("dishes", []):
             if max_price is not None and dish["price"] * qty > max_price:
                 continue
-            if max_eta is not None and dish["eta_minutes"] > max_eta:
+            if check_eta and max_eta is not None and dish["eta_minutes"] > max_eta:
                 continue
-            if spicy and dish["spice_level"] < MIN_SPICY:
+            if spicy and dish["spice_level"] < min_spice:
                 continue
             matches = len(named & grounding._words(dish["name"]))
             if named and not matches:
@@ -77,3 +79,37 @@ def pick_dish(search: dict, text: str, queries: list[str]) -> tuple[dict, dict, 
             if best is None or matches > best_matches:
                 best, best_matches = (restaurant, dish, qty), matches
     return best
+
+# --- concrete requests the model wrongly answered with a question ---------------------------------
+CUISINES = {"chinese": "Chinese", "south": "South Indian", "north": "North Indian", "street": "Street Food",
+            "chaat": "Street Food", "seafood": "Seafood", "fish": "Seafood", "prawn": "Seafood", "healthy": "Healthy",
+            "salad": "Healthy", "dessert": "Desserts", "desserts": "Desserts", "sweet": "Desserts", "biryani": "Biryani"}
+DISH_WORDS = re.compile(r"\b(paneer|dosa|idli|pizza|burger|noodles|rice|thali|paratha|curry|momos?|roll|sandwich|cake|rasmalai)\b", re.I)
+DIET_WORDS = re.compile(r"\b(veg|vegetarian|jain)\b", re.I)
+SPICY = re.compile(r"\b(spicy|teekha|teekhi)\b", re.I)
+FORCED_MIN_SPICE = 3
+def forced_search_args(text: str, profile: dict) -> dict | None:
+    """Search filters parsed from an explicit order request that names at least one concrete constraint, else None.
+    Used when the model asked a question instead of searching: such a message must be acted on."""
+    if not is_explicit_order(text):
+        return None
+    args: dict = {}
+    if SPICY.search(text):
+        args["min_spice"] = FORCED_MIN_SPICE
+    if (price := _number_after(r"\b(?:under|below|within|upto|up to|max)\s*(?:rs\.?|inr|₹)?\s*(\d+)\b(?!\s*min)", text)):
+        args["max_price"] = price
+    if (eta := _number_after(r"\b(?:in|within|under)\s*(\d+)\s*(?:min|mins|minutes)\b", text)):
+        args["max_eta_minutes"] = eta
+    if (cuisine := next((CUISINES[m.lower()] for m in re.findall(r"[a-z]+", text, re.I) if m.lower() in CUISINES), None)):
+        args["cuisine"] = cuisine
+    if (dish := DISH_WORDS.search(text)):
+        args["query"] = dish.group(1).lower()
+    if DIET_WORDS.search(text):
+        args["veg_only"] = True
+    if not args:
+        return None
+    if profile.get("diet") in ("veg", "jain"):
+        args["veg_only"] = True
+    if allergens := split_query(text)[1]:
+        args["avoid_allergens"] = allergens
+    return args

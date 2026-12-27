@@ -80,3 +80,42 @@ def test_only_the_first_question_is_kept():
     ctx = make_ctx(ScriptedModel([], final="Which one do you want? Also, how many?"), OrderMCP(), "hi there")
     run(ctx)
     assert ctx.final_text == "Which one do you want?"
+HEADLINE = "order something spicy under 300 that arrives in 30 minutes, no peanuts, I'm vegetarian"
+SLOW = {"id": "D3", "name": "Mirchi Curry", "price": 250, "eta_minutes": 42, "spice_level": 3}
+SLOWER = {"id": "D4", "name": "Hot Thali", "price": 280, "eta_minutes": 55, "spice_level": 4}
+class ForcedMCP(OrderMCP):
+    """Search honours max_eta_minutes, min_spice and max_price the way the server does."""
+    def __init__(self, dishes):
+        super().__init__()
+        self.dishes = dishes
+    async def call(self, name, args=None, timeout=30):
+        if name != "search_restaurants":
+            return await super().call(name, args, timeout)
+        args = args or {}
+        self.calls.append((name, args))
+        fits = [d for d in self.dishes if d["price"] <= args.get("max_price", 10**6) and d["spice_level"] >= args.get("min_spice", 0)
+                and d["eta_minutes"] <= args.get("max_eta_minutes", 10**6)]
+        return ToolResult(True, {"restaurants": [{**RESTAURANT, "dishes": fits}] if fits else []})
+def ask_only(text, mcp, profile=None):
+    ctx = make_ctx(ScriptedModel([[("ask_clarification", {"question": "Which spicy vegetarian dish would you like to order?"})]]), mcp, text)
+    ctx.profile = {**ctx.profile, **(profile or {"diet": "veg", "allergens": ["peanut"]})}
+    run(ctx)
+    return ctx
+def test_model_that_only_asks_is_overruled_for_an_actionable_request():
+    mcp = ForcedMCP([MILD, BIRYANI, SLOW])
+    ctx = ask_only(HEADLINE, mcp)
+    search = next(a for n, a in mcp.calls if n == "search_restaurants")
+    assert search["min_spice"] == 3 and search["max_price"] == 300 and search["max_eta_minutes"] == 30
+    assert search["veg_only"] and search["avoid_allergens"] == ["peanut"]
+    assert ("add_to_cart", {"dish_id": "D1", "quantity": 1}) in mcp.calls and ctx.state.value == "PREVIEW_SHOWN"
+    assert ctx.final_text.startswith("I picked Paneer Biryani from Spice Hub (Biryani) for you. Preview.")
+def test_unmet_eta_is_widened_and_the_fastest_eta_is_reported():
+    mcp = ForcedMCP([SLOWER, SLOW, MILD])
+    ctx = ask_only(HEADLINE, mcp)
+    assert ("add_to_cart", {"dish_id": "D3", "quantity": 1}) in mcp.calls
+    assert "the fastest option arrives in about 42 minutes" in ctx.final_text
+    assert all(a.get("max_price") == 300 and a.get("avoid_allergens") == ["peanut"] for n, a in mcp.calls if n == "search_restaurants")
+def test_vague_request_still_gets_the_single_question():
+    mcp = ForcedMCP([MILD, BIRYANI])
+    ctx = ask_only("order something nice", mcp)
+    assert "search_restaurants" not in [c[0] for c in mcp.calls] and ctx.final_text.endswith("?")

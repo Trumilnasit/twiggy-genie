@@ -75,6 +75,9 @@ class TurnContext:
     declines: list[str] = field(default_factory=list)  # fixed sentences for requested dishes that are unsafe for the user
     last_search: dict | None = None  # data of the latest successful search this turn
     add_attempted: bool = False  # the model called add_to_cart this turn, whatever the outcome
+    forced_search: dict | None = None  # filters parsed from the message when the model asked instead of searching
+    eta_limit: int | None = None  # the ETA limit the user asked for, when the code search had to drop it
+    forced_used: bool = False  # last_search came from the code's own search
     pick_note: str = ""  # "I picked ..." sentence when code chose the dish (see autoadd.py)
 
 
@@ -273,6 +276,10 @@ async def _dispatch(ctx: TurnContext, call: dict, skip: str | None, seen: set[st
 
     if name == "add_to_cart" and (problem := grounding.check_add(ctx.seen_dishes, args, ctx.user_text, ctx.queries)):
         return Dispatch(_error("DISH_NOT_GROUNDED", problem))
+    if name == "ask_clarification" and ctx.last_search is None and (forced := autoadd.forced_search_args(ctx.user_text, ctx.profile)):
+        ctx.forced_search = forced  # code searches itself in _finish if the model does not
+        return Dispatch(_error("ACT_FIRST", "Act: search first. The message names concrete constraints, so call "
+                               "search_restaurants with them instead of asking."))
     if name == "ask_clarification":
         ctx.final_text, ctx.no_auto_preview = first_question(args["question"]), True
         suggestions = [("suggestions", {"items": args["suggestions"]})] if args.get("suggestions") else []
@@ -331,12 +338,46 @@ async def run_turn(ctx: TurnContext) -> AsyncIterator[Event]:
 CONFLICT_QUESTION = "Your cart has items from another restaurant. Replace it with {dish} from {restaurant}? Reply yes to replace, or no to keep it."
 
 
+FASTEST_NOTE = "Nothing arrives within {limit} minutes; the fastest option arrives in about {eta} minutes."
+
+
+async def _forced_search(ctx: TurnContext) -> list[Event]:
+    """The model asked a question although the message was actionable: search from code with the parsed filters.
+    An empty result is widened once: ETA limit first, then minimum spice. Price, allergens and diet are never dropped."""
+    args, events = ctx.forced_search, []
+    ctx.forced_search = None
+    for attempt in (args, {k: v for k, v in args.items() if k != "max_eta_minutes"},
+                    {k: v for k, v in args.items() if k not in ("max_eta_minutes", "min_spice")}):
+        if attempt is not args and attempt == args:
+            continue
+        result, trace = await execute(ctx, "search_restaurants", {**attempt, "limit": 10})
+        events.append(trace)
+        if result.ok and result.data["restaurants"]:
+            grounding.remember(ctx.seen_dishes, "search_restaurants", result.data)
+            ctx.last_search = result.data
+            ctx.queries.extend([attempt["query"]] if attempt.get("query") else [])
+            if "max_eta_minutes" in args and "max_eta_minutes" not in attempt:
+                ctx.eta_limit = args["max_eta_minutes"]
+            return events
+    return events
+
+
+def _fastest_first(search: dict) -> dict:
+    """One restaurant entry per dish, fastest dish first, so the pick is the quickest option."""
+    entries = [{**r, "dishes": [d]} for r in search["restaurants"] for d in r["dishes"]]
+    return {**search, "restaurants": sorted(entries, key=lambda r: r["dishes"][0]["eta_minutes"])}
+
+
 async def _auto_add(ctx: TurnContext) -> list[Event]:
     """Explicit order request, a search with safe results, and the model neither added nor asked: add the best dish."""
     if (ctx.last_search is None or ctx.add_attempted or ctx.cart_changed or ctx.no_auto_preview or ctx.pending_action
             or ctx.declines or not autoadd.is_explicit_order(ctx.user_text)):
         return []
-    picked = autoadd.pick_dish(ctx.last_search, ctx.user_text, ctx.queries)
+    # A code search may have dropped the ETA limit (then the fastest dish wins) or the spice minimum (then any spice does).
+    search = _fastest_first(ctx.last_search) if ctx.eta_limit else ctx.last_search
+    spice_floors = (autoadd.FORCED_MIN_SPICE, 1) if ctx.forced_used else (autoadd.MIN_SPICY,)
+    picked = next((p for floor in spice_floors
+                   if (p := autoadd.pick_dish(search, ctx.user_text, ctx.queries, floor, check_eta=not ctx.eta_limit))), None)
     if picked is None:
         return []
     restaurant, dish, qty = picked
@@ -349,6 +390,8 @@ async def _auto_add(ctx: TurnContext) -> list[Event]:
     if not result.ok:
         return [trace]  # the model's own reply stands
     ctx.pick_note = f"I picked {dish['name']} from {restaurant['name']} ({restaurant['cuisine']}) for you."
+    if ctx.eta_limit:
+        ctx.pick_note += " " + FASTEST_NOTE.format(limit=ctx.eta_limit, eta=dish["eta_minutes"])
     return [trace, *apply_result(ctx, "add_to_cart", args, result)]
 
 
@@ -366,6 +409,10 @@ async def _finish(ctx: TurnContext) -> AsyncIterator[Event]:
     The model's own text was already streamed, so a changed reply is sent again after a reset event."""
     original = ctx.final_text
     ctx.final_text = first_question(ctx.final_text)
+    if ctx.forced_search and ctx.last_search is None:
+        for event in await _forced_search(ctx):
+            yield event
+        ctx.forced_used = ctx.last_search is not None
     for event in await _auto_add(ctx):
         yield event
     if ctx.cart_changed and not ctx.previewed and not ctx.no_auto_preview and not ctx.pending_action:

@@ -17,7 +17,7 @@ TOOL_START = object()
 
 
 class ProviderError(Exception):
-    """kind: rate_limit, quota, server, timeout, invalid_tool_call or bad_request."""
+    """kind: rate_limit, quota, model_gone, server, timeout, invalid_tool_call or bad_request."""
 
     def __init__(self, kind: str, message: str = "", retry_after: float | None = None):
         super().__init__(f"{kind}: {message}")
@@ -62,6 +62,8 @@ def _raise_for_status(resp: httpx.Response, text: str) -> None:
     if resp.status_code == 429:
         kind = "quota" if any(w in text.lower() for w in QUOTA_WORDS) else "rate_limit"
         raise ProviderError(kind, text[:200], retry_after)
+    if resp.status_code == 404:
+        raise ProviderError("model_gone", text[:200])  # retired or unknown model id
     if resp.status_code >= 500:
         raise ProviderError("server", f"HTTP {resp.status_code}", retry_after)
     raise ProviderError("bad_request", f"HTTP {resp.status_code} {text[:200]}")
@@ -119,7 +121,8 @@ async def chat_stream(spec: ModelSpec, messages: list[dict], tools: list[dict] |
                     if not line.startswith("data:") or line.strip() == "data: [DONE]":
                         continue
                     chunk = json.loads(line[5:])
-                    usage = chunk.get("usage") or usage
+                    # OpenAI-style servers put usage in the last chunk; Groq also sends it under x_groq.
+                    usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
                     for choice in chunk.get("choices") or []:
                         delta = choice.get("delta") or {}
                         if delta.get("content"):

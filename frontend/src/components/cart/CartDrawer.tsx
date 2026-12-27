@@ -32,7 +32,7 @@ export function CartDrawer() {
         <header className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold">Your cart</h2>
-            {cart?.restaurant && !empty && <p className="text-sm text-stone-500">{cart.restaurant.name}</p>}
+            {cart?.restaurant && !empty && <p className="text-sm text-stone-500">{cart.restaurant.name}{cart.restaurant.cuisine ? ` · ${cart.restaurant.cuisine}` : ""}</p>}
           </div>
           <button onClick={closeDrawer} aria-label="Close cart" className="grid size-9 place-items-center rounded-lg text-stone-500 hover:bg-stone-100"><X className="size-5" /></button>
         </header>

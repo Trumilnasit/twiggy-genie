@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Building2, Drumstick, Egg, Flower2, Leaf, Milk, Nut, Pencil, Shell, Wheat, Bean, TreeDeciduous, type LucideIcon, Ban } from "lucide-react";
 import { api, type Diet } from "../api/client";
-import { ALLERGENS, DIET_LABELS, allergenLabel, type Neighbourhood } from "../api/extra";
+import { DIET_LABELS, allergenLabel, type Neighbourhood } from "../api/extra";
 import { Card, Chip, Input, SelectCard, Textarea, VegMark, type FoodType } from "../ui";
+import { useDietAllergens } from "./useDietAllergens";
 import { BUDGET_PRESETS, CITIES, type OnboardingDraft } from "./model";
 
 interface StepProps {
@@ -47,14 +48,16 @@ const ALLERGEN_ICONS: Record<string, LucideIcon> = { dairy: Milk, gluten: Wheat,
 export function AllergyStep({ draft, update }: StepProps) {
   const toggle = (a: string) =>
     update({ noAllergies: false, allergens: draft.allergens.includes(a) ? draft.allergens.filter((x) => x !== a) : [...draft.allergens, a] });
+  const { shown, note } = useDietAllergens(draft.diet, draft.allergens);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {ALLERGENS.map((a) => (
+        {shown.map((a) => (
           <Chip key={a} selected={draft.allergens.includes(a)} icon={ALLERGEN_ICONS[a]} onClick={() => toggle(a)} className="capitalize">{allergenLabel(a)}</Chip>
         ))}
         <Chip selected={draft.noAllergies} icon={Ban} onClick={() => update({ noAllergies: !draft.noAllergies, allergens: [] })}>No allergies</Chip>
       </div>
+      {note && <p className="text-sm text-stone-500">{note}</p>}
       <p className="text-sm text-stone-500">Genie never adds a dish that lists any of these. You can change this later, but only from your profile.</p>
     </div>
   );

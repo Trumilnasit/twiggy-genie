@@ -22,14 +22,25 @@ models:
     price_input_per_mtok: 0.075
     price_output_per_mtok: 0.30
     extra: {reasoning_effort: low}
-  # Check the free model list in Google AI Studio; change `model` if gemini-2.5-flash is not offered on your key.
-  - name: gemini-2.5-flash
+  # Gemini model ids change often and old ones are retired (gemini-2.5-flash was). Check the ids against the free
+  # models listed in Google AI Studio for your key before deploying; the router skips a retired id for 6 hours.
+  - name: gemini-3.8-flash
     provider: openai_compatible
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
-    model: gemini-2.5-flash
+    model: gemini-3.8-flash
     api_key_env: GEMINI_API_KEY
     timeout_s: 45
     native_tools: true
     stream_usage: false  # not documented for Gemini's OpenAI endpoint, so not sent
     price_input_per_mtok: 0.30
     price_output_per_mtok: 2.50
+  - name: gemini-3.5-flash-lite
+    provider: openai_compatible
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    model: gemini-3.5-flash-lite
+    api_key_env: GEMINI_API_KEY
+    timeout_s: 45
+    native_tools: true
+    stream_usage: false
+    price_input_per_mtok: 0.10
+    price_output_per_mtok: 0.40

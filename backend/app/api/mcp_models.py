@@ -13,6 +13,7 @@ class ProfileApplied(BaseModel):
 class Ref(BaseModel):
     id: str
     name: str
+    cuisine: str | None = None  # restaurant names can mislead, so the cuisine travels with them
 
 
 # --- inputs ---
@@ -38,6 +39,7 @@ class Dish(BaseModel):
     allergens: list[str]
     eta_minutes: int
     rating: float
+    serving: str | None = None  # 'hot', 'cold' or 'any': a hint for matching the weather
 
 
 class SearchRestaurant(BaseModel):

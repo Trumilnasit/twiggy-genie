@@ -69,3 +69,24 @@ def test_preferences_route_has_no_suggestion_for_a_new_user(session):
 async def _collect(agen, events):
     async for event in agen:
         events.append(event)
+
+
+def test_groq_usage_in_the_last_chunk_is_read():
+    import asyncio, json
+    import httpx
+    from app.llm import providers
+    from app.llm.config import ModelSpec
+    chunks = [{"choices": [{"delta": {"content": "hi"}}]},
+              {"choices": [], "x_groq": {"usage": {"prompt_tokens": 12, "completion_tokens": 3}}}]
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    providers.transport = httpx.MockTransport(lambda request: httpx.Response(200, text=body))
+    spec = ModelSpec(name="g", base_url="http://x", model="m", native_tools=True)
+
+    async def last():
+        return [item async for item in providers.chat_stream(spec, [])][-1]
+
+    try:
+        result = asyncio.run(last())
+    finally:
+        providers.transport = None
+    assert (result.input_tokens, result.output_tokens) == (12, 3)

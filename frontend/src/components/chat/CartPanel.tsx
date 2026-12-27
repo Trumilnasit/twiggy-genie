@@ -17,7 +17,7 @@ export default function CartPanel({ cart }: { cart: Cart | null }) {
         <p className="text-stone-500">Your cart is empty. Ask Genie for something to eat.</p>
       ) : (
         <>
-          <p className="mb-2 font-medium">{cart.restaurant?.name}</p>
+          <p className="mb-2 font-medium">{cart.restaurant?.name}{cart.restaurant?.cuisine && <span className="font-normal text-stone-500"> · {cart.restaurant.cuisine}</span>}</p>
           <ul className="space-y-1">
             {cart.lines.map((l) => (
               <li key={l.dish_id} className="flex justify-between gap-2"><span className="min-w-0 break-words">{l.quantity} × {l.name}</span><span>{money(l.line_total)}</span></li>

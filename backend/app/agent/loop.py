@@ -22,7 +22,7 @@ from typing import AsyncIterator, Callable
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 
-from app.agent import grounding
+from app.agent import autoadd, grounding
 from app.agent.declines import decline_note
 from app.agent.group_chat import REPLY as GROUP_REPLY
 from app.agent.mcp_client import ToolResult
@@ -30,6 +30,7 @@ from app.agent.prompts import INTERNAL_TOOLS, MODEL_TOOLS, build_system_prompt
 from app.agent.state import ALLOWED_TRANSITIONS, State, transition
 from app.errors import RuleError
 from app.llm.router import AllModelsFailed
+from app.rules import serving
 from app.rules.lifecycle import CANCELLABLE
 from app.services.catalogue import dish_words
 
@@ -70,6 +71,9 @@ class TurnContext:
     previewed: bool = False  # preview_order succeeded this turn
     no_auto_preview: bool = False  # the turn ended on a question or an error, so no preview is forced
     declines: list[str] = field(default_factory=list)  # fixed sentences for requested dishes that are unsafe for the user
+    last_search: dict | None = None  # data of the latest successful search this turn
+    add_attempted: bool = False  # the model called add_to_cart this turn, whatever the outcome
+    pick_note: str = ""  # "I picked ..." sentence when code chose the dish (see autoadd.py)
 
 
 @dataclass
@@ -262,7 +266,7 @@ async def _dispatch(ctx: TurnContext, call: dict, skip: str | None, seen: set[st
     if name == "add_to_cart" and (problem := grounding.check_add(ctx.seen_dishes, args, ctx.user_text, ctx.queries)):
         return Dispatch(_error("DISH_NOT_GROUNDED", problem))
     if name == "ask_clarification":
-        ctx.final_text, ctx.no_auto_preview = args["question"], True
+        ctx.final_text, ctx.no_auto_preview = first_question(args["question"]), True
         suggestions = [("suggestions", {"items": args["suggestions"]})] if args.get("suggestions") else []
         return Dispatch({"ok": True}, suggestions, end=True)
     if name == "request_cancel":
@@ -271,6 +275,7 @@ async def _dispatch(ctx: TurnContext, call: dict, skip: str | None, seen: set[st
         return await start_group(ctx, args.get("restaurant_id"), args.get("restaurant_name"))
 
     args.pop("replace_cart", None)
+    ctx.add_attempted = ctx.add_attempted or name == "add_to_cart"
     result, trace = await execute(ctx, name, args)
     events = [trace]
     widened = False
@@ -279,8 +284,12 @@ async def _dispatch(ctx: TurnContext, call: dict, skip: str | None, seen: set[st
         events.append(retry_trace)
         if retry.ok and retry.data["restaurants"]:
             result, args, widened = retry, wide, True
+    if name == "search_restaurants" and result.ok:
+        serving.drop_wrong_temp(result.data, serving.wanted_temp(ctx.user_text))  # "something warm" never lists rasmalai
     if result.ok:
         grounding.remember(ctx.seen_dishes, name, result.data)
+        if name == "search_restaurants" and result.data["restaurants"]:
+            ctx.last_search = result.data
     if name == "search_restaurants" and args.get("query"):
         ctx.queries.append(args["query"])
         if result.ok and (note := decline_note(args["query"], result.data, ctx.profile.get("diet"))) and note not in ctx.declines:
@@ -311,15 +320,51 @@ async def run_turn(ctx: TurnContext) -> AsyncIterator[Event]:
         yield "model", {"model_name": ctx.model_name, "failovers": ctx.failovers}
 
 
+CONFLICT_QUESTION = "Your cart has items from another restaurant. Replace it with {dish} from {restaurant}? Reply yes to replace, or no to keep it."
+
+
+async def _auto_add(ctx: TurnContext) -> list[Event]:
+    """Explicit order request, a search with safe results, and the model neither added nor asked: add the best dish."""
+    if (ctx.last_search is None or ctx.add_attempted or ctx.cart_changed or ctx.no_auto_preview or ctx.pending_action
+            or ctx.declines or not autoadd.is_explicit_order(ctx.user_text)):
+        return []
+    picked = autoadd.pick_dish(ctx.last_search, ctx.user_text, ctx.queries)
+    if picked is None:
+        return []
+    restaurant, dish, qty = picked
+    args = {"dish_id": dish["id"], "quantity": qty}
+    result, trace = await execute(ctx, "add_to_cart", args)
+    if not result.ok and result.code == "CART_RESTAURANT_CONFLICT":
+        apply_result(ctx, "add_to_cart", args, result)  # remembers the blocked add for the yes/no answer
+        ctx.final_text = CONFLICT_QUESTION.format(dish=dish["name"], restaurant=restaurant["name"])
+        return [trace]
+    if not result.ok:
+        return [trace]  # the model's own reply stands
+    ctx.pick_note = f"I picked {dish['name']} from {restaurant['name']} ({restaurant['cuisine']}) for you."
+    return [trace, *apply_result(ctx, "add_to_cart", args, result)]
+
+
+def first_question(text: str) -> str:
+    """The first question sentence when the text asks more than one; the user answers one question per turn."""
+    if text.count("?") < 2:
+        return text
+    return next(s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.endswith("?"))
+
+
 async def _finish(ctx: TurnContext) -> AsyncIterator[Event]:
     """Code-side guarantees at the end of a turn, whatever the model wrote:
     - a turn that changed the cart always ends with a preview card (M4), built here if the model skipped it;
     - a requested dish that is unsafe for the user is explained in a fixed first sentence.
     The model's own text was already streamed, so a changed reply is sent again after a reset event."""
     original = ctx.final_text
+    ctx.final_text = first_question(ctx.final_text)
+    for event in await _auto_add(ctx):
+        yield event
     if ctx.cart_changed and not ctx.previewed and not ctx.no_auto_preview and not ctx.pending_action:
         for event in await do_preview(ctx):  # on failure do_preview leaves the error as the reply
             yield event
+        if ctx.pick_note and ctx.previewed:
+            ctx.final_text = f"{ctx.pick_note} {ctx.final_text}"
     if ctx.declines:
         ctx.final_text = " ".join([*ctx.declines, ctx.final_text])
     if ctx.final_text != original:

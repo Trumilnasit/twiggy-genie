@@ -22,9 +22,10 @@ def clean_name(s: str, max_len: int = 80) -> str:
     return " ".join(s.split())[:max_len].strip()
 
 
-def generated_description(cuisine: str, city: str) -> str:
+def generated_description(cuisine: str, city: str, top_dishes: list[str] | None = None) -> str:
     """Server-made description shown instead of the raw, untrusted one."""
-    return f"{cuisine} restaurant in {city}"
+    base = f"{cuisine} restaurant in {city}"
+    return f"{base}. Known for {', '.join(top_dishes)}" if top_dishes else base
 
 
 def scan_injection(text: str) -> list[str]:

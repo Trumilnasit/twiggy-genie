@@ -9,6 +9,7 @@ from app.llm.config import ModelSpec, available
 from app.llm.providers import ChatResult, ProviderError
 
 QUOTA_COOLDOWN_S = 3600
+MODEL_GONE_COOLDOWN_S = 6 * 3600  # a retired model id will not come back, so do not retry it every turn
 DEFAULT_COOLDOWN_S = 60
 
 
@@ -72,6 +73,8 @@ class LLMRouter:
     def _cool_down(self, spec: ModelSpec, err: ProviderError) -> None:
         if err.retry_after:
             seconds = err.retry_after
+        elif err.kind == "model_gone":
+            seconds = MODEL_GONE_COOLDOWN_S
         elif err.kind == "quota":
             seconds = QUOTA_COOLDOWN_S
         else:

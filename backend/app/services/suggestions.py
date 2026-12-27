@@ -42,9 +42,9 @@ PERIOD_HINTS = {
     "late night": "quick bites",
 }
 MOOD_PROMPTS = {
-    "cold": "Suggest something warm for this cold weather",
+    "cold": "Something warm for lunch",
     "hot": "Suggest something cool and light for this heat",
-    "rainy": "Suggest a rainy day snack",
+    "rainy": "Something hot for a rainy day",
     "mild": "Suggest a comfort meal",
 }
 PERIOD_PROMPTS = {

@@ -9,6 +9,7 @@ from app.models import Dish, Restaurant, User
 from app.rules.eta import dish_eta_minutes, haversine_km, is_deliverable
 from app.rules.guardrails import check_dish, normalize_allergens
 from app.rules.sanitizer import clean_name, generated_description
+from app.rules.serving import serving_temp
 
 DEFAULT_RESTAURANTS, MAX_RESTAURANTS = 5, 20
 DEFAULT_DISHES, MAX_DISHES = 3, 10
@@ -17,7 +18,7 @@ DEFAULT_DISHES, MAX_DISHES = 3, 10
 # Words models put in `query` that describe the request, not a dish name. They never filter dishes.
 FILLER_WORDS = frozenset(
     "spicy veg vegetarian nonveg jain light something dinner lunch breakfast food dish dishes order want get me "
-    "please a an the for under below with without no and or some good best nice tasty hot".split())
+    "please a an the for under below with without no and or some good best nice tasty hot warm cool cold chilled thanda garam kuchh".split())
 # Cuisine words in `query` ("chinese food") name the restaurant's cuisine, not a dish: they set the cuisine filter.
 CUISINE_WORDS = {"chinese": "Chinese", "seafood": "Seafood", "healthy": "Healthy", "dessert": "Desserts",
                  "desserts": "Desserts", "south": "South Indian", "north": "North Indian", "street": "Street Food"}
@@ -28,6 +29,21 @@ def dish_words(query: str | None) -> list[str]:
     words = re.split(r"[\s,]+", (query or "").lower())
     skip = FILLER_WORDS | CUISINE_WORDS.keys() | {"indian"}
     return [w for w in dict.fromkeys(words) if w and w not in skip and not w.isdigit()]
+def _names_restaurant(keyword: str, restaurant_name: str) -> bool:
+    name = restaurant_name.lower()
+    return keyword == name or (len(keyword.split()) >= 2 and any(c.isdigit() for c in keyword) and keyword in name)
+def known_for(session: Session, restaurant: Restaurant, count: int = 3) -> str:
+    """Server-made 'Known for ...' line from the restaurant's best-rated dishes. Names alone can mislead
+    ("Biryani Express 31" may be a dessert shop), so this shows what it really serves."""
+    names: list[str] = []
+    for name in session.scalars(select(Dish.name).where(Dish.restaurant_id == restaurant.id)
+                                .order_by(Dish.rating.desc(), Dish.id)):
+        base = clean_name(re.sub(r"\s*\(.*?\)\s*$", "", name))
+        if base not in names:
+            names.append(base)
+        if len(names) == count:
+            break
+    return generated_description(restaurant.cuisine, restaurant.city, names)
 def _clamp(value: int | None, default: int, maximum: int) -> int:
     return default if value is None else max(1, min(int(value), maximum))
 
@@ -40,7 +56,7 @@ def _allergens_for(user: User, avoid_allergens) -> list[str]:
     return sorted(set(user.allergens or []) | set(extra))
 
 
-def _dish_view(dish: Dish, eta: int) -> dict:
+def _dish_view(dish: Dish, eta: int, cuisine: str = "") -> dict:
     return {
         "id": dish.id,
         "name": clean_name(dish.name),
@@ -51,6 +67,7 @@ def _dish_view(dish: Dish, eta: int) -> dict:
         "allergens": list(dish.allergens),
         "eta_minutes": eta,
         "rating": dish.rating,
+        "serving": serving_temp(dish.name, cuisine),
     }
 
 
@@ -105,8 +122,9 @@ def search_restaurants(
             dish_q = dish_q.where(Dish.spice_level >= min_spice)
         if max_spice is not None:
             dish_q = dish_q.where(Dish.spice_level <= max_spice)
-        # A restaurant whose name matches keeps all its dishes; otherwise only dishes matching any query word.
-        if keyword and words and keyword not in restaurant.name.lower():
+        # Restaurant names do not describe their food ("Biryani Express 31" may serve desserts), so only a clear
+        # restaurant reference (the full name, or 2+ words with its number) keeps all dishes; otherwise match dishes.
+        if keyword and words and not _names_restaurant(keyword, restaurant.name):
             dish_q = dish_q.where(or_(*(func.lower(Dish.name).contains(w, autoescape=True) for w in words)))
 
         safe = []
@@ -141,8 +159,8 @@ def search_restaurants(
                 "rating": r.rating,
                 "is_open": r.is_open,
                 "distance_km": round(distance, 1),
-                "description": generated_description(r.cuisine, r.city),
-                "dishes": [_dish_view(d, eta) for d, eta in dishes],
+                "description": known_for(session, r),
+                "dishes": [_dish_view(d, eta, r.cuisine) for d, eta in dishes],
             }
             for r, distance, dishes in results[:max_restaurants]
         ],
@@ -155,3 +173,11 @@ def search_restaurants(
             "address": address_text(user),
         },
     }
+
+def allergens_for_diet(session: Session, diet: str) -> list[str]:
+    """Allergens that appear in at least one dish this diet may eat, so the UI offers only relevant choices."""
+    found: set[str] = set()
+    for dish in session.scalars(select(Dish)):
+        if not check_dish(diet, [], dish):  # no diet violation
+            found.update(dish.allergens)
+    return sorted(found)

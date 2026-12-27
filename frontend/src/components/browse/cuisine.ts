@@ -30,3 +30,6 @@ export function priceBand(dishes: Pick<Dish, "price">[]): number {
 
 export const fastestEta = (dishes: Pick<Dish, "eta_minutes">[]): number | null =>
   dishes.length ? Math.min(...dishes.map((d) => d.eta_minutes)) : null;
+
+/** "Known for Rasmalai, Gulab Jamun" from the server description, or "" when it has none. */
+export const knownFor = (description: string): string => description.match(/Known for .+$/)?.[0] ?? "";

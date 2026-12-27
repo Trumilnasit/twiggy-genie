@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 from app.errors import RuleError
 from app.services.profile import address_text
 from app.models import Dish, Restaurant, User
+from app.rules.serving import serving_temp
 from app.rules.eta import dish_eta_minutes, haversine_km, is_deliverable
 from app.rules.guardrails import check_dish, violation_message
-from app.rules.sanitizer import clean_name, generated_description
+from app.rules.sanitizer import clean_name
+from app.services.catalogue import known_for
 
 
 def get_menu(session: Session, user: User, restaurant_id: str) -> dict:
@@ -27,6 +29,7 @@ def get_menu(session: Session, user: User, restaurant_id: str) -> dict:
             "jain_friendly": dish.jain_friendly,
             "spice_level": dish.spice_level,
             "allergens": list(dish.allergens),
+            "serving": serving_temp(dish.name, restaurant.cuisine),
             "prep_minutes": dish.prep_minutes,
             "eta_minutes": dish_eta_minutes(dish.prep_minutes, distance),
             "rating": dish.rating,
@@ -43,7 +46,7 @@ def get_menu(session: Session, user: User, restaurant_id: str) -> dict:
             "is_open": restaurant.is_open,
             "distance_km": round(distance, 1),
             "deliverable": is_deliverable(distance),
-            "description": generated_description(restaurant.cuisine, restaurant.city),
+            "description": known_for(session, restaurant),
         },
         "dishes": dishes,
         "profile_applied": {

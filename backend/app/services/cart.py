@@ -27,7 +27,7 @@ def _log_guardrail(session: Session, user: User, rule: str, dish_id: str) -> Non
 
 
 def _ref(restaurant: Restaurant) -> dict:
-    return {"id": restaurant.id, "name": clean_name(restaurant.name)}
+    return {"id": restaurant.id, "name": clean_name(restaurant.name), "cuisine": restaurant.cuisine}
 
 
 def _check_item(session, user, dish, restaurant, current_rid, current_count, allergens, replace_cart):

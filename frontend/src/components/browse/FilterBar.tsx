@@ -39,7 +39,7 @@ export default function FilterBar({ filters, onChange, onClear }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const active = activeFilters(filters);
   return (
-    <div className="sticky top-16 z-10 -mx-4 space-y-3 border-b border-stone-200 bg-stone-50/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-b-card">
+    <div className="sticky top-16 z-20 -mx-4 space-y-3 border-b border-stone-200 bg-stone-50 px-4 py-3 shadow-sm sm:mx-0 sm:rounded-b-card">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-stone-400" aria-hidden />
         <input

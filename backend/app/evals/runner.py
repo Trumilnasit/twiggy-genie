@@ -109,11 +109,13 @@ def _transcript_dict(t: Transcript) -> dict:
             "listing_count": t.listing_count, "events": t.events}
 
 
-def run_model(base_url: str, model: str, intents: list[Intent], timeout: float, log=print) -> list[CaseResult]:
+def run_model(base_url: str, model: str, intents: list[Intent], timeout: float, log=print, delay: float = 0) -> list[CaseResult]:
     """Sequential runs: one intent at a time keeps latency numbers free of self-inflicted load."""
     cases = []
     with httpx.Client(base_url=base_url, timeout=30) as client:
         for n, intent in enumerate(intents, 1):
+            if n > 1:
+                time.sleep(delay)  # spaces requests out to stay under provider tokens-per-minute limits
             case = _case(run_intent(client, intent, model, timeout), model)
             log(f"[{model}] {n}/{len(intents)} intent {intent.id}: {case.outcome} ({case.latency_ms} ms)")
             cases.append(case)

@@ -3,7 +3,7 @@ import { Bike, Clock, MapPin, Star } from "lucide-react";
 import type { Restaurant } from "../../api/client";
 import { Badge, VegMark, cn } from "../../ui";
 import AddControl from "./AddControl";
-import { fastestEta, priceBand, themeFor } from "./cuisine";
+import { fastestEta, knownFor, priceBand, themeFor } from "./cuisine";
 
 interface Props {
   restaurant: Restaurant;
@@ -28,6 +28,15 @@ export function PriceBand({ band }: { band: number }) {
   );
 }
 
+/** Restaurant names do not describe the food, so the cuisine is shown prominently next to them. */
+export function CuisineBadge({ cuisine, className }: { cuisine: string; className?: string }) {
+  const { icon: Icon } = themeFor(cuisine);
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full bg-stone-900 px-2.5 py-0.5 text-xs font-semibold text-white", className)}>
+      <Icon className="size-3" aria-hidden />{cuisine}
+    </span>
+  );
+}
 export function CoverTile({ cuisine, className }: { cuisine: string; className?: string }) {
   const { icon: Icon, cover } = themeFor(cuisine);
   return (
@@ -55,7 +64,8 @@ export default function RestaurantCard({ restaurant: r, qtyOf, onAdd, onSetQty }
           </h3>
           <RatingPill rating={r.rating} />
         </div>
-        <p className="flex items-center gap-2 text-sm text-stone-500">{r.cuisine} <span aria-hidden>·</span> <PriceBand band={priceBand(r.dishes)} /></p>
+        <p className="flex items-center gap-2 text-sm text-stone-500"><CuisineBadge cuisine={r.cuisine} /> <PriceBand band={priceBand(r.dishes)} /></p>
+        {knownFor(r.description) && <p className="text-sm text-stone-600">{knownFor(r.description)}</p>}
         <div className="flex flex-wrap gap-2 text-xs text-stone-600">
           <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1"><MapPin className="size-3.5" aria-hidden />{r.distance_km} km</span>
           {eta !== null && <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1"><Clock className="size-3.5" aria-hidden />{eta} min</span>}

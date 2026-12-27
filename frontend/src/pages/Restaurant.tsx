@@ -4,10 +4,10 @@ import { AlertCircle, ChevronLeft, Clock, MapPin } from "lucide-react";
 import { api } from "../api/client";
 import type { Menu } from "../api/extra";
 import { cn, Badge, Button, EmptyState, Skeleton } from "../ui";
-import { fastestEta, priceBand } from "../components/browse/cuisine";
+import { fastestEta, knownFor, priceBand } from "../components/browse/cuisine";
 import DishRow from "../components/browse/DishRow";
 import MiniCartBar from "../components/browse/MiniCartBar";
-import { CoverTile, PriceBand, RatingPill } from "../components/browse/RestaurantCard";
+import { CoverTile, CuisineBadge, PriceBand, RatingPill } from "../components/browse/RestaurantCard";
 import SafetyBanner from "../components/browse/SafetyBanner";
 import { menuSections } from "../components/browse/sections";
 import { useAddToCart } from "../components/browse/useAddToCart";
@@ -72,17 +72,17 @@ export default function Restaurant() {
             {orderable && <StartGroupButton restaurantId={r.id} className="ml-auto" />}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-600">
-            <span>{r.cuisine}</span><RatingPill rating={r.rating} /><PriceBand band={priceBand(menu.dishes)} />
+            <CuisineBadge cuisine={r.cuisine} /><RatingPill rating={r.rating} /><PriceBand band={priceBand(menu.dishes)} />
             <span className="inline-flex items-center gap-1"><MapPin className="size-4" aria-hidden />{r.distance_km} km</span>
             {eta !== null && <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden />{eta} min</span>}
           </p>
-          <p className="text-sm text-stone-500">{r.description}</p>
+          <p className="text-sm text-stone-600">{knownFor(r.description) || r.description}</p>
           {!r.is_open && <p role="status" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">This restaurant is closed right now, so dishes can't be added.</p>}
           {r.is_open && !r.deliverable && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Outside your delivery radius, so dishes can't be added.</p>}
         </div>
       </header>
       <SafetyBanner profile={menu.profile_applied} hidden={0} />
-      <nav aria-label="Menu sections" className="sticky top-16 z-10 -mx-4 flex gap-2 overflow-x-auto border-b border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur">
+      <nav aria-label="Menu sections" className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-b border-stone-200 bg-stone-50 px-4 py-2 shadow-sm">
         {sections.map((s) => (
           <button key={s.id} type="button" aria-current={activeTab === s.id ? "true" : undefined} onClick={() => jumpTo(s.id)}
             className={cn("shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition", activeTab === s.id ? "bg-stone-900 text-white" : "bg-white text-stone-700 ring-1 ring-stone-200 hover:ring-stone-300")}>
@@ -91,7 +91,7 @@ export default function Restaurant() {
         ))}
       </nav>
       {sections.map((s) => (
-        <section key={s.id} id={`section-${s.id}`} aria-labelledby={`title-${s.id}`} className="scroll-mt-32 rounded-card border border-stone-200 bg-white px-4 shadow-soft">
+        <section key={s.id} id={`section-${s.id}`} aria-labelledby={`title-${s.id}`} className="scroll-mt-36 rounded-card border border-stone-200 bg-white px-4 shadow-soft">
           <h2 id={`title-${s.id}`} className="pt-4 text-lg font-semibold text-stone-900">{s.title}</h2>
           <ul className="divide-y divide-stone-100">
             {s.dishes.map((d) => (

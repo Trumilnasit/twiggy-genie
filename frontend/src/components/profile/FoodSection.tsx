@@ -1,5 +1,6 @@
 import { Bean, Egg, Milk, Nut, Shell, TreeDeciduous, Utensils, Wheat, type LucideIcon } from "lucide-react";
-import { ALLERGENS, allergenLabel } from "../../api/extra";
+import { allergenLabel } from "../../api/extra";
+import { useDietAllergens } from "../../onboarding/useDietAllergens";
 import { DietStep } from "../../onboarding/steps";
 import { Chip } from "../../ui";
 import { FieldError, Section } from "./Section";
@@ -8,6 +9,7 @@ const ICONS: Record<string, LucideIcon> = { dairy: Milk, gluten: Wheat, soy: Bea
 export function FoodSection({ draft, update, errors }: SectionProps) {
   const toggle = (a: string) =>
     update({ allergens: draft.allergens.includes(a) ? draft.allergens.filter((x) => x !== a) : [...draft.allergens, a] });
+  const { shown, note } = useDietAllergens(draft.diet, draft.allergens);
   return (
     <Section icon={Utensils} title="Food preferences" description="Diet and allergies are enforced by the app itself, not just by Genie.">
       <div className="space-y-6">
@@ -19,10 +21,11 @@ export function FoodSection({ draft, update, errors }: SectionProps) {
         <div>
           <h3 className="mb-2 text-sm font-medium text-stone-700">Allergies</h3>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Allergies">
-            {ALLERGENS.map((a) => (
+            {shown.map((a) => (
               <Chip key={a} selected={draft.allergens.includes(a)} icon={ICONS[a]} onClick={() => toggle(a)} className="capitalize">{allergenLabel(a)}</Chip>
             ))}
           </div>
+          {note && <p className="mt-3 text-sm text-stone-500">{note}</p>}
           <p className="mt-3 text-sm text-stone-500">Genie and the app never add dishes with these. Nothing but this page can change them.</p>
           <FieldError message={errors.allergens} />
         </div>

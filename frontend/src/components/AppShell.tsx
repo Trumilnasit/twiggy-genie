@@ -122,7 +122,7 @@ function Shell() {
     <div className="min-h-screen lg:pl-64">
       <Sidebar />
       <DemoBanner />
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-stone-200 bg-white px-4 shadow-sm sm:px-6">
         <Logo className="lg:hidden" />
         <h2 className="hidden text-lg font-semibold tracking-tight lg:block">{titleFor(pathname)}</h2>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user, get_db
 from app.errors import RuleError
 from app.models import User
+from app.rules.guardrails import DIETS
 from app.services import cart, catalogue, confirmations, menu, orders, preferences
 
 router = APIRouter(prefix="/api")
@@ -62,6 +63,14 @@ def search_restaurants(
         min_rating=min_rating, min_spice=min_spice, max_spice=max_spice, max_eta_minutes=max_eta_minutes,
         include_closed=include_closed, avoid_allergens=avoid, limit=limit,
     )
+
+
+@router.get("/allergens")
+def allergens_for_diet(diet: str, session: Session = Depends(get_db)) -> dict:
+    """Public, static-looking data: allergens found in dishes allowed for a diet. Writes still accept all 7."""
+    if diet not in DIETS:
+        raise RuleError("INVALID_DIET", f"Diet must be one of: {', '.join(DIETS)}.")
+    return {"diet": diet, "allergens": catalogue.allergens_for_diet(session, diet)}
 
 
 @router.get("/restaurants/{restaurant_id}/menu")

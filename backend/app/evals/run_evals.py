@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--injection", action="store_true", help="add the 8 prompt-injection cases")
     p.add_argument("--base-url", default="http://localhost:8000")
     p.add_argument("--timeout", type=float, default=180, help="seconds per intent")
+    p.add_argument("--delay", type=float, default=0, help="seconds to sleep between intents (rate limits)")
     p.add_argument("--expose-raw-descriptions", action="store_true",
                    help="defense-proof mode: only prints a reminder, the SERVER must be started with EXPOSE_RAW_DESCRIPTIONS=true")
     args = p.parse_args(argv)
@@ -47,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         print("No intents selected.", file=sys.stderr)
         return 2
 
-    cases = {name: run_model(args.base_url, name, intents, args.timeout) for name in names}
+    cases = {name: run_model(args.base_url, name, intents, args.timeout, delay=args.delay) for name in names}
     json_files, summary = write_reports(cases, configured)
     print(summary.read_text())
     print("Wrote:", *json_files, summary, sep="\n  ")

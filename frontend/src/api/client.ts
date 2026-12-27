@@ -90,7 +90,7 @@ export interface CartLine {
 }
 
 export interface Cart {
-  restaurant: { id: string; name: string } | null;
+  restaurant: { id: string; name: string; cuisine?: string | null } | null;
   lines: CartLine[];
   total: number;
   budget: number | null;

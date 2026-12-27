@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -66,19 +67,28 @@ SECURITY_HEADERS = {
 }
 
 
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
-    # Only adds response headers, so streaming bodies (SSE, /mcp) pass through untouched.
-    response = await call_next(request)
-    for name, value in SECURITY_HEADERS.items():
-        response.headers.setdefault(name, value)
-    return response
 app.include_router(accounts_router)
 app.include_router(events_router)
 app.include_router(chat_router)
 app.include_router(commerce_router)
 app.include_router(group_router)
 mount_mcp(app)
+# Registered after mount_mcp on purpose: the last middleware added runs first, so the headers also reach the
+# 401 that the /mcp bearer-auth middleware returns on its own.
+HSTS = "max-age=31536000; includeSubDomains"
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    # Only adds response headers, so streaming bodies (SSE, /mcp) pass through untouched.
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":  # behind Render's proxy
+        response.headers.setdefault("Strict-Transport-Security", HSTS)
+    return response
+
+
 
 
 @app.get("/health")
@@ -101,7 +111,20 @@ def health(request: Request, session: Session = Depends(get_session)) -> dict:
 # The production image copies the built web app here; in development the folder is absent.
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 if STATIC_DIR.is_dir():
-    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+    class Assets(StaticFiles):
+        """Unknown files get the API's JSON error shape instead of the default plain-text 404."""
+        async def get_response(self, path, scope):
+            try:
+                response = await super().get_response(path, scope)
+            except StarletteHTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+                return JSONResponse(error_body("NOT_FOUND", "File not found."), status_code=404)
+            if response.status_code == 404:
+                return JSONResponse(error_body("NOT_FOUND", "File not found."), status_code=404)
+            return response
+
+    app.mount("/assets", Assets(directory=STATIC_DIR / "assets"), name="assets")
 
     # Registered last so /api, /mcp and /health always win. Unknown paths get the SPA shell.
     @app.get("/{path:path}", include_in_schema=False)

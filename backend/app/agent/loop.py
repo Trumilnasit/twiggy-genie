@@ -23,7 +23,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 
 from app.agent import autoadd, grounding
-from app.agent.declines import decline_note
+from app.agent.declines import clean_search_args, decline_note
 from app.agent.group_chat import REPLY as GROUP_REPLY
 from app.agent.mcp_client import ToolResult
 from app.agent.prompts import INTERNAL_TOOLS, MODEL_TOOLS, build_system_prompt
@@ -257,6 +257,7 @@ async def _dispatch(ctx: TurnContext, call: dict, skip: str | None, seen: set[st
     name, args = call["name"], dict(call["arguments"])
     if name == "search_restaurants":
         args.pop("city", None)
+        args = clean_search_args(args)  # "no peanuts" is a filter (avoid_allergens), not a dish to search for
         args = grounding.drop_unrequested_filters(args, ctx.user_text)
     if name not in _SCHEMAS:
         return Dispatch(_error("TOOL_NOT_AVAILABLE", f"'{name}' is not a tool you can use. "
@@ -381,7 +382,7 @@ async def _finish(ctx: TurnContext) -> AsyncIterator[Event]:
 
 
 async def _loop(ctx: TurnContext) -> AsyncIterator[Event]:
-    system = build_system_prompt(ctx.profile, ctx.cart, ctx.state.value, ctx.usual_hint, ctx.context_line, ctx.profile_note)
+    system = build_system_prompt(ctx.profile, ctx.cart, ctx.state.value, ctx.usual_hint, ctx.context_line, ctx.profile_note, ctx.user_text)
     messages = [{"role": "system", "content": system},
                 *ctx.history, {"role": "user", "content": ctx.user_text}]
     seen: set[str] = set()

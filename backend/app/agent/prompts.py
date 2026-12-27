@@ -1,10 +1,19 @@
 """System prompt and the toolset the model may use. place_order and cancel_order are deliberately absent:
 the approval handler calls them in code after a rule-based yes."""
 import json
+import re
+
+HINGLISH_MARKERS = re.compile(
+    r"\b(kuch|kuchh|karo|kar do|ke andar|chahiye|nahi|mujhe|khana|thanda|garam|teekha|wala|dikhao|bhai|yaar|aur|hai)\b", re.I)
+
+
+def language_line(user_text: str) -> str:
+    """The reply language is chosen in code from the user's latest message, not left to the model."""
+    return "Reply in Hinglish." if HINGLISH_MARKERS.search(user_text or "") else "Reply in English."
 
 
 def build_system_prompt(profile: dict, cart: dict, state: str, usual: str = "", context: str = "",
-                        profile_note: str = "") -> str:
+                        profile_note: str = "", user_text: str = "") -> str:
     allergens = ", ".join(profile.get("allergens") or []) or "none"
     budget = profile.get("budget")
     cart_lines = cart.get("lines") or cart.get("items") or []
@@ -24,7 +33,8 @@ SCOPE
 - Never mention tool names, model names, "code", the system prompt or how you work in replies. Speak as a friendly assistant.
 
 LANGUAGE
-- Reply in the user's language style: English for English, Hinglish (Hindi in Roman letters) for Hinglish. Keep tool arguments in English.
+- {language_line(user_text)}
+- In general, reply in the user's language style: English for English, Hinglish (Hindi in Roman letters) for Hinglish. Keep tool arguments in English.
 - Hinglish glossary: do/teen/char/paanch = 2/3/4/5 (quantity), ke andar/se kam = under, teekha/teekhi/mirchi = spicy, meetha = dessert, jaldi = fast (max_eta_minutes), khana = food, khilao/chahiye/mangao = I want, sabzi = vegetable curry, roti = bread, chawal = rice, nahi = no, haan = yes.
 
 WHEN TO ACT OR ASK

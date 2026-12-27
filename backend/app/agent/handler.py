@@ -9,12 +9,14 @@ from typing import AsyncIterator
 from sqlalchemy.orm import Session
 
 from app.agent.approval import is_pure_affirmative, is_pure_negative
-from app.agent import grounding, group_chat, loop
+from app.agent import grounding, group_chat, loop, swap
 from app.agent.loop import Event, TurnContext
-from app.agent.scope import is_context_question, is_off_topic, off_topic_reply, small_talk_kind, small_talk_reply
+from app.agent.scope import (VAGUE_QUESTION, is_context_question, is_off_topic, is_vague_request, off_topic_reply,
+                             small_talk_kind, small_talk_reply)
 from app.agent.state import State, add_message, can_place, load_history, save_state
 from app.config import get_settings
 from app.models import Conversation, User
+from app.services.menu import get_menu
 from app.services.preferences import preference_hint
 from app.services.profile import profile_view
 from app.services.suggestions import context_answer, context_for, suggestions_for
@@ -173,9 +175,17 @@ async def handle_turn(db: Session, conv: Conversation, user: User, mcp, router,
             answer = await asyncio.to_thread(context_answer, user.city)  # weather, time, date: template, no model call
             for event in [*_reply(ctx, answer["text"]), ("suggestions", {"items": answer["prompts"]})]:
                 yield event
+        elif text and is_vague_request(text, not cart_data.get("lines")):
+            ctx.pending_action = None
+            for event in _reply(ctx, VAGUE_QUESTION):  # nothing to search or edit: one question, no model call
+                yield event
         elif text and is_off_topic(text):
             period = (await asyncio.to_thread(context_for, user.city))["period"]
             for event in _reply(ctx, off_topic_reply(text, period)):  # refused in code, the model is never called
+                yield event
+        elif text and cart_data.get("lines") and (swap_request := swap.parse_swap(text)):
+            ctx.pending_action = None  # "swap X for Y": code picks, adds, removes and previews; no model call
+            for event in await swap.run_swap(ctx, swap_request, lambda rid: get_menu(db, user, rid)):
                 yield event
         elif text and ((target := group_chat.link_target(text))
                        or (cart_data.get("restaurant") and group_chat.wants_group_order(text))):

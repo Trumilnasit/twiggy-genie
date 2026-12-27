@@ -7,7 +7,7 @@ from app.agent.handler import handle_turn, profile_change_note, profile_snapshot
 from app.agent.loop import TurnContext, run_turn
 from app.agent.mcp_client import ToolResult
 from app.agent.prompts import MODEL_TOOLS
-from app.agent.scope import OFF_TOPIC_REPLIES, is_off_topic
+from app.agent.scope import OFF_TOPIC_REPLIES, is_off_topic, is_vague_request
 from app.agent.state import State, get_or_create_conversation
 from app.llm.providers import ChatResult
 from app.llm.router import RouterResult
@@ -193,3 +193,9 @@ def test_invented_search_filters_are_dropped():
     run(make_ctx(ScriptedModel([[("search_restaurants", args)]]), mcp, "suggest something for the cold season"))
     run(make_ctx(ScriptedModel([[("search_restaurants", args)]]), mcp, "north indian soup in 30 minutes"))
     assert mcp.calls[0][1] == {"query": "soup", "max_price": 300} and mcp.calls[1][1] == args
+
+
+def test_vague_request_is_detected_only_with_nothing_to_act_on():
+    assert is_vague_request("Something nice", True) and is_vague_request("make it two", True)
+    assert not is_vague_request("make it two", False)
+    assert not is_vague_request("something spicy with paneer", True)

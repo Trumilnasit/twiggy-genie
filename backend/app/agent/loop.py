@@ -40,6 +40,7 @@ MAX_STEPS = 6
 HOLD_CHARS = 24  # text is held back until this long, so a step that turns out to call a tool rarely leaks any
 TOOL_TIMEOUT_S = 30
 UNAVAILABLE = "Sorry, the assistant is temporarily unavailable. I haven't changed your cart or placed anything. Please try again in a moment."
+PARTWAY = "Something went wrong part-way. Please check your cart, it may have changed."
 PREVIEW_PROMPT = "{summary} Reply yes to place the order, or tell me what to change."
 
 Event = tuple[str, dict]
@@ -68,6 +69,7 @@ class TurnContext:
     profile_note: str = ""  # set when the profile changed since the previous turn
     group_starter: Callable[[str | None, str | None], dict] | None = None  # creates the user's group order (see group_chat.py)
     cart_changed: bool = False  # add_to_cart left items in the cart this turn
+    cart_touched: bool = False  # an add_to_cart succeeded this turn (even if the cart is empty again)
     previewed: bool = False  # preview_order succeeded this turn
     no_auto_preview: bool = False  # the turn ended on a question or an error, so no preview is forced
     declines: list[str] = field(default_factory=list)  # fixed sentences for requested dishes that are unsafe for the user
@@ -86,6 +88,9 @@ class Dispatch:
 
 # --- small pure helpers -------------------------------------------------------------------------
 
+def unavailable_text(ctx: TurnContext) -> str:
+    """The failure reply; it may only say the cart is untouched when no cart change happened in this turn."""
+    return PARTWAY if ctx.cart_touched else UNAVAILABLE
 def similar_names(query: str, names: list[str], n: int = 3) -> list[str]:
     """Up to n names closest to the query, best first, case-insensitive."""
     by_lower = {name.lower(): name for name in names}
@@ -148,7 +153,8 @@ def _tool_message(call_id: str, content: dict) -> dict:
 
 def _assistant_message(content: str, calls: list[dict]) -> dict:
     return {"role": "assistant", "content": content, "tool_calls": [
-        {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["arguments"])}}
+        {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["arguments"])},
+         **({"extra_content": c["extra_content"]} if c.get("extra_content") else {})}  # Gemini thought signature
         for c in calls]}
 
 
@@ -172,6 +178,7 @@ def apply_result(ctx: TurnContext, name: str, args: dict, result: ToolResult) ->
     if name == "add_to_cart" and result.ok:
         set_state(ctx, State.CART_BUILDING)  # the old confirmation id is no longer valid
         ctx.last_preview = ctx.pending_action = None
+        ctx.cart_touched = True
         ctx.cart_changed, ctx.previewed = bool(result.data["cart"].get("lines")), False
         return [("cart", result.data["cart"])]
     if name == "add_to_cart" and result.code == "CART_RESTAURANT_CONFLICT":
@@ -389,7 +396,7 @@ async def _loop(ctx: TurnContext) -> AsyncIterator[Event]:
                     yield name, data
         except AllModelsFailed as exc:
             ctx.failovers += exc.failovers
-            ctx.final_text, ctx.no_auto_preview = UNAVAILABLE, True
+            ctx.final_text, ctx.no_auto_preview = unavailable_text(ctx), True
             for event in token_events(ctx.final_text):
                 yield event
             yield "error", {"code": "MODELS_UNAVAILABLE", "message": ctx.final_text}
@@ -426,7 +433,7 @@ async def _loop(ctx: TurnContext) -> AsyncIterator[Event]:
                 yield name, data
     except AllModelsFailed as exc:
         ctx.failovers += exc.failovers
-        ctx.final_text, ctx.no_auto_preview = UNAVAILABLE, True
+        ctx.final_text, ctx.no_auto_preview = unavailable_text(ctx), True
         for event in token_events(ctx.final_text):
             yield event
         yield "error", {"code": "MODELS_UNAVAILABLE", "message": ctx.final_text}

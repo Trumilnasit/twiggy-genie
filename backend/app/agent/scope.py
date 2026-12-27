@@ -89,6 +89,14 @@ def small_talk_kind(text: str) -> str | None:
     return next((kind for kind in ("thanks", "bye", "ack", "hello") if _SMALL_TALK[kind].fullmatch(cleaned)), None)
 
 
+# A request with nothing to search ("something nice") or an edit with nothing to edit ("make it two" on an empty
+# cart) gets exactly one fixed question in code, so a weak model cannot answer with invented dishes instead.
+_VAGUE = re.compile(
+    r"(?:surprise me|(?:something|anything|whatever|kuch|kuchh)(?:\s+(?:nice|good|tasty|yummy|delicious|special|great|"
+    r"accha|achha|to eat|random|for me|please|pls))*|make (?:it|that) (?:\w+|\d+)|add (?:one )?more)", re.I)
+VAGUE_QUESTION = "What are you in the mood for: a cuisine (like North Indian or Biryani), a particular dish, or something quick and light?"
+def is_vague_request(text: str, cart_empty: bool) -> bool:
+    return cart_empty and bool(_VAGUE.fullmatch(re.sub(r"[^a-z0-9\s]", "", text.lower()).strip()))
 def is_greeting(text: str) -> bool:
     return small_talk_kind(text) is not None
 

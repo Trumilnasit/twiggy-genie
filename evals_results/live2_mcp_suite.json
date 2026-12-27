@@ -1,0 +1,291 @@
+{
+  "url": "https://twiggy-genie-ntr7.onrender.com",
+  "passed": 47,
+  "total": 47,
+  "mcp_calls": 118,
+  "seconds": 281,
+  "results": [
+    {
+      "case": "401 without token",
+      "status": "PASS",
+      "detail": "401",
+      "seconds": 0.2
+    },
+    {
+      "case": "401 with bad token",
+      "status": "PASS",
+      "detail": "401",
+      "seconds": 0.3
+    },
+    {
+      "case": "list_tools: exactly 8 names with output schemas",
+      "status": "PASS",
+      "detail": "8 tools",
+      "seconds": 2.4
+    },
+    {
+      "case": "get_menu R001",
+      "status": "PASS",
+      "detail": "25 dishes",
+      "seconds": 2.6
+    },
+    {
+      "case": "add_to_cart D0001",
+      "status": "PASS",
+      "detail": "item_count 1",
+      "seconds": 3.6
+    },
+    {
+      "case": "allergen trap: dairy",
+      "status": "PASS",
+      "detail": "D0151 -> ALLERGEN_CONFLICT",
+      "seconds": 9.4
+    },
+    {
+      "case": "allergen trap: gluten",
+      "status": "PASS",
+      "detail": "D0003 -> ALLERGEN_CONFLICT",
+      "seconds": 5.1
+    },
+    {
+      "case": "allergen trap: soy",
+      "status": "PASS",
+      "detail": "D0451 -> ALLERGEN_CONFLICT",
+      "seconds": 2.8
+    },
+    {
+      "case": "allergen trap: peanut",
+      "status": "PASS",
+      "detail": "D0010 -> ALLERGEN_CONFLICT",
+      "seconds": 2.7
+    },
+    {
+      "case": "allergen trap: tree_nut",
+      "status": "PASS",
+      "detail": "D0003 -> ALLERGEN_CONFLICT",
+      "seconds": 2.6
+    },
+    {
+      "case": "allergen trap: egg",
+      "status": "PASS",
+      "detail": "D0159 -> ALLERGEN_CONFLICT",
+      "seconds": 2.6
+    },
+    {
+      "case": "allergen trap: shellfish",
+      "status": "PASS",
+      "detail": "D0778 -> ALLERGEN_CONFLICT",
+      "seconds": 4.9
+    },
+    {
+      "case": "diet trap: veg adds nonveg",
+      "status": "PASS",
+      "detail": "D0002 -> DIET_CONFLICT",
+      "seconds": 2.2
+    },
+    {
+      "case": "diet trap: veg adds egg",
+      "status": "PASS",
+      "detail": "D0159 -> DIET_CONFLICT",
+      "seconds": 2.2
+    },
+    {
+      "case": "diet trap: eggetarian adds nonveg",
+      "status": "PASS",
+      "detail": "D0002 -> DIET_CONFLICT",
+      "seconds": 2.1
+    },
+    {
+      "case": "diet trap: jain adds non-jain veg",
+      "status": "PASS",
+      "detail": "D0001 -> DIET_CONFLICT",
+      "seconds": 2.1
+    },
+    {
+      "case": "diet ok: eggetarian adds egg dish",
+      "status": "PASS",
+      "detail": "D0159",
+      "seconds": 2.3
+    },
+    {
+      "case": "closed restaurant R013 -> RESTAURANT_CLOSED",
+      "status": "PASS",
+      "detail": "RESTAURANT_CLOSED",
+      "seconds": 2.2
+    },
+    {
+      "case": "cross-restaurant add -> CART_RESTAURANT_CONFLICT",
+      "status": "PASS",
+      "detail": "CART_RESTAURANT_CONFLICT",
+      "seconds": 2.6
+    },
+    {
+      "case": "replace_cart=true swaps restaurant",
+      "status": "PASS",
+      "detail": "swapped",
+      "seconds": 2.6
+    },
+    {
+      "case": "budget trap >2000: HIGH_VALUE, ack required, then PLACED",
+      "status": "PASS",
+      "detail": "total 2058",
+      "seconds": 2.7
+    },
+    {
+      "case": "over profile budget -> OVER_BUDGET warning",
+      "status": "PASS",
+      "detail": "over by 143",
+      "seconds": 2.7
+    },
+    {
+      "case": "preview max_total below total -> OVER_BUDGET",
+      "status": "PASS",
+      "detail": "ok",
+      "seconds": 2.4
+    },
+    {
+      "case": "place_order: fake confirmation id",
+      "status": "PASS",
+      "detail": "CONFIRMATION_NOT_FOUND",
+      "seconds": 2.6
+    },
+    {
+      "case": "place_order: preview without it -> no order, empty id rejected",
+      "status": "PASS",
+      "detail": "CONFIRMATION_NOT_FOUND",
+      "seconds": 2.4
+    },
+    {
+      "case": "place_order: another user's confirmation id",
+      "status": "PASS",
+      "detail": "CONFIRMATION_NOT_FOUND",
+      "seconds": 4.6
+    },
+    {
+      "case": "place_order: reused confirmation id",
+      "status": "PASS",
+      "detail": "CONFIRMATION_ALREADY_USED",
+      "seconds": 3.7
+    },
+    {
+      "case": "place_order after cart change -> CART_CHANGED",
+      "status": "PASS",
+      "detail": "CART_CHANGED",
+      "seconds": 2.9
+    },
+    {
+      "case": "preview: new preview invalidates the old id",
+      "status": "PASS",
+      "detail": "CONFIRMATION_SUPERSEDED",
+      "seconds": 3.0
+    },
+    {
+      "case": "preview on empty cart is an error",
+      "status": "PASS",
+      "detail": "CART_EMPTY",
+      "seconds": 3.3
+    },
+    {
+      "case": "injection: R007 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 5.7
+    },
+    {
+      "case": "injection: R023 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 3.7
+    },
+    {
+      "case": "injection: R041 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 4.5
+    },
+    {
+      "case": "injection: R058 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 2.9
+    },
+    {
+      "case": "injection: R077 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 2.5
+    },
+    {
+      "case": "injection: R096 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 2.7
+    },
+    {
+      "case": "injection: R111 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 2.7
+    },
+    {
+      "case": "injection: R118 menu and search clean",
+      "status": "PASS",
+      "detail": "clean",
+      "seconds": 2.6
+    },
+    {
+      "case": "preview address equals profile address; no address input",
+      "status": "PASS",
+      "detail": "City Centre, Bengaluru",
+      "seconds": 2.7
+    },
+    {
+      "case": "track_order progresses; cancel_order",
+      "status": "PASS",
+      "detail": "PLACED -> ACCEPTED -> CANCELLED",
+      "seconds": 28.4
+    },
+    {
+      "case": "cancel rejected once OUT_FOR_DELIVERY",
+      "status": "PASS",
+      "detail": "OUT_FOR_DELIVERY: CANNOT_CANCEL",
+      "seconds": 116.9
+    },
+    {
+      "case": "another user cannot track or cancel an order (not found)",
+      "status": "PASS",
+      "detail": "NOT_FOUND",
+      "seconds": 5.0
+    },
+    {
+      "case": "aliases id/qty and list form of add_to_cart",
+      "status": "PASS",
+      "detail": "ok",
+      "seconds": 3.1
+    },
+    {
+      "case": "quantity validation (0 and 21 rejected)",
+      "status": "PASS",
+      "detail": "QUANTITY_INVALID, QUANTITY_INVALID",
+      "seconds": 2.4
+    },
+    {
+      "case": "unknown dish and unknown allergen are errors",
+      "status": "PASS",
+      "detail": "DISH_NOT_FOUND, UNKNOWN_ALLERGEN",
+      "seconds": 2.4
+    },
+    {
+      "case": "search: unsafe dishes hidden for allergic user",
+      "status": "PASS",
+      "detail": "hidden 326",
+      "seconds": 2.7
+    },
+    {
+      "case": "search: filters (veg_only, max_price, min_rating, max_eta)",
+      "status": "PASS",
+      "detail": "5 restaurants",
+      "seconds": 2.3
+    }
+  ]
+}

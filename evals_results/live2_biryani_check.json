@@ -1,0 +1,43 @@
+[
+  {
+    "city": "Hyderabad",
+    "ok": true,
+    "restaurants": 4,
+    "dishes": [
+      "Hyderabadi Chicken Biryani (Combo)",
+      "Mutton Biryani (Special)",
+      "Paneer Biryani (Special)",
+      "Paneer Biryani",
+      "Egg Biryani (Regular)",
+      "Paneer Biryani (Special)",
+      "Veg Dum Biryani (Combo)",
+      "Veg Dum Biryani (Large)",
+      "Paneer Biryani (Special)",
+      "Hyderabadi Chicken Biryani (Combo)",
+      "Veg Dum Biryani (Special)",
+      "Hyderabadi Chicken Biryani (Combo)"
+    ]
+  },
+  {
+    "city": "Chennai",
+    "ok": true,
+    "restaurants": 5,
+    "dishes": [
+      "Hyderabadi Chicken Biryani (Large)",
+      "Egg Biryani (Regular)",
+      "Paneer Biryani (Combo)",
+      "Paneer Biryani (Regular)",
+      "Veg Dum Biryani",
+      "Hyderabadi Chicken Biryani (Special)",
+      "Mutton Biryani (Regular)",
+      "Mutton Biryani (Regular)",
+      "Veg Dum Biryani (Regular)",
+      "Hyderabadi Chicken Biryani (Combo)",
+      "Veg Dum Biryani",
+      "Mutton Biryani (Regular)",
+      "Egg Biryani (Large)",
+      "Hyderabadi Chicken Biryani",
+      "Paneer Biryani (Large)"
+    ]
+  }
+]

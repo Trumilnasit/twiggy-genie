@@ -3,9 +3,11 @@
 Meal period comes from local India time, season from the month, and (only when WEATHER_ENABLED=true)
 live weather from Open-Meteo. Any weather failure falls back to the season, so this never breaks a chat.
 """
+import logging
 import time
 from datetime import datetime, timedelta, timezone
 
+from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import get_settings
@@ -14,6 +16,7 @@ try:
     IST = ZoneInfo("Asia/Kolkata")  # the clock never follows the server's timezone (Render runs in UTC)
 except Exception:  # no tz database in a minimal image: India has no daylight saving, so a fixed offset is identical
     IST = timezone(timedelta(hours=5, minutes=30))
+log = logging.getLogger(__name__)
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 WEATHER_TIMEOUT_S = 3
 WEATHER_TTL_S = 30 * 60
@@ -63,6 +66,7 @@ MOOD_ASKS = {
 BUDGET_PROMPT = "Something spicy under Rs 300"
 
 _weather_cache: dict[str, tuple[float, dict | None]] = {}
+_last_warned: dict[str, float] = {}  # city -> monotonic time of the last failure warning
 
 
 def meal_period(hour: int) -> str:
@@ -95,6 +99,11 @@ def _classify(temperature_c: float, precipitation_mm: float, weather_code: int) 
     return "hot" if temperature_c >= HOT_ABOVE_C else "mild"
 
 
+def _warn_once(city: str, error: Exception) -> None:
+    """Make the cause visible in the logs without a warning on every chat message (once per city per 30 min)."""
+    if _last_warned.get(city, -WEATHER_TTL_S) + WEATHER_TTL_S <= time.monotonic():
+        _last_warned[city] = time.monotonic()
+        log.warning("weather lookup failed for %s, using season only: %s: %s", city, type(error).__name__, error)
 def fetch_weather(city: str) -> dict | None:
     """Current weather {temperature_c, condition} for the city, cached; None when unavailable or disabled."""
     if not get_settings().weather_enabled or city not in CITY_COORDS:
@@ -113,8 +122,8 @@ def fetch_weather(city: str) -> dict | None:
         weather = {"temperature_c": round(temperature),
                    "condition": _classify(temperature, float(current["precipitation"]), int(current["weather_code"]))}
         ttl = WEATHER_TTL_S
-    except Exception:  # network, timeout, bad payload: the season is a good enough guide
-        pass
+    except Exception as e:  # network, timeout, bad payload: the season is a good enough guide
+        _warn_once(city, e)
     _weather_cache[city] = (time.monotonic() + ttl, weather)
     return weather
 

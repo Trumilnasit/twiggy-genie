@@ -1,5 +1,6 @@
 """OpenAI-compatible Chat Completions client (Ollama, Groq, OpenRouter, Gemini) with normalized results and errors."""
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import AsyncIterator
@@ -11,7 +12,11 @@ from app.llm.config import ModelSpec, api_key
 # Tests can set this to an httpx.MockTransport; None means real network.
 transport: httpx.AsyncBaseTransport | None = None
 
-QUOTA_WORDS = ("quota", "exhausted", "credits")
+QUOTA_WORDS = ("quota", "exhausted", "credits", "requests per day", "tokens per day")
+GEMINI_HOST = "generativelanguage.googleapis.com"
+# Documented value Gemini accepts for a tool call that did not come from a Gemini model.
+SKIP_THOUGHT_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+_WAIT_RE = re.compile(r"try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:(\d+(?:\.\d+)?)s)?", re.IGNORECASE)
 # Yielded by chat_stream once, when the model starts a tool call (its text is then not the final answer).
 TOOL_START = object()
 
@@ -36,7 +41,7 @@ class ChatResult:
 
 
 def _body(spec: ModelSpec, messages: list[dict], tools: list[dict] | None, stream: bool, extra: dict | None) -> dict:
-    body = {"model": spec.model, "messages": messages, "temperature": 0, "stream": stream}
+    body = {"model": spec.model, "messages": _wire_messages(spec, messages), "temperature": 0, "stream": stream}
     if tools:
         body["tools"] = tools
     if stream and spec.stream_usage:
@@ -46,11 +51,36 @@ def _body(spec: ModelSpec, messages: list[dict], tools: list[dict] | None, strea
 
 def _url(spec: ModelSpec) -> str:
     return spec.base_url.rstrip("/") + "/chat/completions"
+def _wire_messages(spec: ModelSpec, messages: list[dict]) -> list[dict]:
+    """Messages as this provider accepts them. `extra_content` (Gemini's thought signature) is only valid on
+    Gemini: it is stripped for every other provider, and Gemini gets a sentinel where a call has no signature."""
+    gemini = GEMINI_HOST in spec.base_url
+    out = []
+    for m in messages:
+        if not m.get("tool_calls"):
+            out.append(m)
+            continue
+        calls = []
+        for c in m["tool_calls"]:
+            c = dict(c)
+            extra = c.pop("extra_content", None)
+            if gemini:
+                c["extra_content"] = extra or SKIP_THOUGHT_SIGNATURE
+            calls.append(c)
+        out.append({**m, "tool_calls": calls})
+    return out
 def _headers(spec: ModelSpec) -> dict:
     key = api_key(spec)
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
+def _wait_seconds(text: str) -> float | None:
+    """Seconds from a "try again in 1h2m3.5s" style hint, or None when the text has none."""
+    m = _WAIT_RE.search(text)
+    if not m or not any(m.groups()):
+        return None
+    hours, minutes, seconds = (float(g) if g else 0 for g in m.groups())
+    return hours * 3600 + minutes * 60 + seconds
 def _raise_for_status(resp: httpx.Response, text: str) -> None:
     if resp.status_code < 400:
         return
@@ -61,7 +91,8 @@ def _raise_for_status(resp: httpx.Response, text: str) -> None:
         pass
     if resp.status_code == 429:
         kind = "quota" if any(w in text.lower() for w in QUOTA_WORDS) else "rate_limit"
-        raise ProviderError(kind, text[:200], retry_after)
+        # Groq says how long to wait in the message ("Please try again in 7m12.5s"); the header may be absent.
+        raise ProviderError(kind, text[:200], _wait_seconds(text) or retry_after)
     if resp.status_code == 404:
         raise ProviderError("model_gone", text[:200])  # retired or unknown model id
     if resp.status_code >= 500:
@@ -81,8 +112,11 @@ def _parse_arguments(raw) -> dict:
     return args
 
 
-def _tool_call(call_id: str | None, name: str, raw_args, index: int) -> dict:
-    return {"id": call_id or f"call_{index}", "name": name, "arguments": _parse_arguments(raw_args)}
+def _tool_call(call_id: str | None, name: str, raw_args, index: int, extra_content: dict | None = None) -> dict:
+    call = {"id": call_id or f"call_{index}", "name": name, "arguments": _parse_arguments(raw_args)}
+    if extra_content:
+        call["extra_content"] = extra_content  # Gemini thought signature, echoed back on the next request
+    return call
 
 
 async def chat_once(spec: ModelSpec, messages: list[dict], tools: list[dict] | None = None,
@@ -99,7 +133,7 @@ async def chat_once(spec: ModelSpec, messages: list[dict], tools: list[dict] | N
     _raise_for_status(resp, resp.text)
     data = resp.json()
     message = data["choices"][0]["message"]
-    calls = [_tool_call(c.get("id"), c["function"]["name"], c["function"].get("arguments"), i)
+    calls = [_tool_call(c.get("id"), c["function"]["name"], c["function"].get("arguments"), i, c.get("extra_content"))
              for i, c in enumerate(message.get("tool_calls") or [])]
     usage = data.get("usage") or {}
     return ChatResult(message.get("content") or "", calls, usage.get("prompt_tokens", 0),
@@ -135,8 +169,9 @@ async def chat_stream(spec: ModelSpec, messages: list[dict], tools: list[dict] |
                             known = partial_calls.get(index, {}).get("id")
                             if c.get("id") and known and c["id"] != known:
                                 index = max(partial_calls) + 1  # some servers reuse index 0 for every call
-                            slot = partial_calls.setdefault(index, {"id": None, "name": "", "args": ""})
+                            slot = partial_calls.setdefault(index, {"id": None, "name": "", "args": "", "extra": None})
                             slot["id"] = c.get("id") or slot["id"]
+                            slot["extra"] = c.get("extra_content") or slot["extra"]
                             fn = c.get("function") or {}
                             slot["name"] += fn.get("name") or ""
                             slot["args"] += fn.get("arguments") or ""
@@ -144,6 +179,6 @@ async def chat_stream(spec: ModelSpec, messages: list[dict], tools: list[dict] |
         raise ProviderError("timeout", str(e))
     except httpx.HTTPError as e:
         raise ProviderError("server", f"connection failed: {e}")
-    calls = [_tool_call(s["id"], s["name"], s["args"], i) for i, s in sorted(partial_calls.items())]
+    calls = [_tool_call(s["id"], s["name"], s["args"], i, s["extra"]) for i, s in sorted(partial_calls.items())]
     yield ChatResult("".join(text), calls, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
                      int((time.monotonic() - start) * 1000), spec.name)

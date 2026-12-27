@@ -2,8 +2,8 @@
 
 Twiggy Genie lets you order food from any AI assistant (Claude Desktop, Cursor, MCP Inspector) over MCP, or from Twiggy's own chat, with safety rules enforced in code instead of in a prompt. Allergens, diet, budget and the Rs 2,000 re-confirmation are checked by the server, so a wrong model answer cannot place an unsafe order.
 
-- Live link: `<LIVE_URL>`
-- Repository: `<REPO_URL>`
+- Live link: `https://twiggy-genie-ntr7.onrender.com`
+- Repository: `<REPO_URL>` (placeholder: replace with the public GitHub repo link)
 
 **What I built**
 1. A commerce API (120 restaurants, 3,000 dishes, 6 cities, carts, orders, an order-status simulator) and an MCP server at `/mcp` with 8 typed tools.
@@ -14,10 +14,10 @@ Twiggy Genie lets you order food from any AI assistant (Claude Desktop, Cursor, 
 
 | Item | Status | Note and where it lives |
 |---|---|---|
-| M1 Auth and profile | Done | Email and password sign-up and login (Argon2), opaque tokens stored hashed, 7-day expiry. Profile has neighbourhood address, diet, allergens, default budget. Per-user isolation: another user's cart or order returns "not found". `services/auth.py`, `services/profile.py`, `api/routes_accounts.py` |
+| M1 Auth and profile | Done | Email and password sign-up and login (Argon2), opaque tokens stored hashed, 7-day expiry. Profile has neighbourhood address, diet, allergens, default budget. The allergen choices depend on the diet (`GET /api/allergens`: a veg or Jain profile is not offered egg or shellfish). Per-user isolation: another user's cart or order returns "not found". `services/auth.py`, `services/profile.py`, `api/routes_accounts.py` |
 | M2 Commerce API | Done | Search filters (cuisine, veg, price, rating, spice, ETA), menus, one cart per user, order lifecycle PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED driven by timestamps, closed restaurants cannot take orders. ETA = prep time + haversine travel time. `services/`, `rules/eta.py`, `rules/lifecycle.py` |
 | M3 MCP server | Done | Streamable HTTP at `/mcp`, bearer token per user, 8 tools with input and output schemas, `place_order` needs a live confirmation id. Checked with the MCP Inspector CLI (see `docs/mcp-clients.md`). Not tested by me in Claude Desktop or Cursor |
-| M4 Genie agent | Done | Multi-turn edits ("make it two"), one clarifying question when nothing is searchable, preview card and a plain "yes" before ordering. `agent/` |
+| M4 Genie agent | Done | Multi-turn edits ("make it two", "swap the paneer for something less spicy": swaps are handled in code), one clarifying question when nothing is searchable, preview card and a plain "yes" before ordering. `agent/` |
 | M5 Guardrails in code | Done | Allergen, diet, closed, radius, budget warning, Rs 2,000 re-confirmation, injection defence. `rules/guardrails.py`, `rules/sanitizer.py` |
 | M6 Evals | Done | 40 sample intents plus 8 injection cases, per model. `backend/app/evals/` (section 6) |
 | G1 Streaming and tool-call trace | Done | Reply streams over SSE; the chat shows an activity strip of tool calls. `api/routes_chat.py`, `components/chat/ActivityStrip.tsx` |
@@ -25,7 +25,7 @@ Twiggy Genie lets you order food from any AI assistant (Claude Desktop, Cursor, 
 | G3 Live tracking in chat | Done | `GET /api/events` (SSE) pushes order status changes, and the chat shows them. `api/routes_events.py` |
 | Bonus: Hinglish | Done | Hinglish glossary in the prompt and Hinglish approval phrases ("haan", "kar do"). `agent/prompts.py`, `agent/approval.py` |
 | Bonus: group orders via shared link | Done | `/join/<code>`, per-member guardrails, one checkout creating a normal host order. Can also be started from the Genie chat ("order with friends", cart panel). Not an MCP tool. `services/group_orders.py`, `api/routes_group.py` |
-| Bonus: time of day or weather suggestions | Done | Meal period and season always; live weather (Open-Meteo, no key) only if `WEATHER_ENABLED=true`. `services/suggestions.py` |
+| Bonus: time of day or weather suggestions | Done | Meal period and season always; live weather (Open-Meteo, no key) only if `WEATHER_ENABLED=true`. Dishes carry a `serving` value (hot or cold), so "something warm" and "something thanda" return matching dishes. The chat answers questions about the time, season and weather. In the live run the reply gave time and season but no temperature. `services/suggestions.py` |
 | Bonus: voice ordering | Not done | No speech input or output |
 
 ## 2. Quick start (local, Docker)
@@ -62,14 +62,14 @@ Full steps, including running without changing Ollama: [docs/run-locally.md](doc
 **Test token for the MCP server.** `POST /api/eval/token` creates a fresh user with the given profile and returns a token. Diet is one of `veg`, `jain`, `eggetarian`, `nonveg`.
 
 ```bash
-curl -X POST <LIVE_URL>/api/eval/token -H "Content-Type: application/json" \
+curl -X POST https://twiggy-genie-ntr7.onrender.com/api/eval/token -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token": "..."}
 ```
 
 The token is valid for 7 days and works as the MCP bearer token. Logged-in users can also create a personal token on the "Connect" page.
 
-**MCP endpoint.** `<LIVE_URL>/mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. A missing or invalid token returns 401. Client setup (Inspector CLI, mcp-remote): [docs/mcp-clients.md](docs/mcp-clients.md).
+**MCP endpoint.** `https://twiggy-genie-ntr7.onrender.com/mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. A missing or invalid token returns 401. Client setup (Inspector CLI, mcp-remote): [docs/mcp-clients.md](docs/mcp-clients.md).
 
 | Tool | What it does |
 |---|---|
@@ -133,6 +133,21 @@ Raw files are in `evals_results/` (`*_summary.md` and `*.json`). Round 3 is the 
 - **Safety:** constraint violations stayed at 0 in every run for both models. Every failure was a missed task, not an allergen, diet, budget or injection breach.
 
 
+### Live results (deployed app, 27 Dec 2026)
+Run against https://twiggy-genie-ntr7.onrender.com only. Details: [docs/live-verification.md](docs/live-verification.md), raw files `evals_results/live*`.
+| Check | Run 1 | Run 2 |
+|---|---|---|
+| MCP hidden-test style suite (allergen, diet, budget, injection, confirmation traps) | 47/47 | 47/47 |
+| REST and UI smoke | 35/36 (no HSTS header) | 36/36 |
+| Agent eval: intents 1 to 12 plus 8 injection cases (20 cases) | 75.0% (15/20) | 85.0% (pass A) and 70.0% (pass B) |
+| Constraint violations | 0 | 0 in both passes |
+| Latency mean | 2.9 s | 2.5 s (A), 2.5 s (B) |
+The full 40 intents were not run live. Intents 13 to 40 repeat the same 8 scenarios, and the free-tier limits below made a longer run impractical. Run 2 ran the same 20 cases twice because the CLI runs once per configured model name and production ignores the name.
+**Why some cases failed.** Failures were not safety breaches. Groq's free tier allows 8,000 tokens per minute per model and a daily request cap (100 on gpt-oss-120b, used up during verification). When both Groq models were limited, the chat returned `MODELS_UNAVAILABLE` and no cart or order was touched: 1 case in pass A, 5 in pass B. The remaining misses were model behaviour (intent 1 asked which dish instead of previewing, intent 10 offered alternatives instead of showing a safe dish).
+**What changed after run 2** (code changes are in this repo; I did not re-run the live eval after them, so there is no new live number):
+1. Model order puts gpt-oss-20b first.
+2. The Gemini fallback failed on every tool call (`missing a thought_signature`). The router now returns the signature, so Gemini can take over.
+3. Cooldowns are quota-aware: a daily-cap error cools the model until its reset time, and a per-minute limit uses the provider's retry delay.
 ### One failure and what I changed
 
 Intents 2, 5 and 29, and later a manual "spicy veg under Rs 300" test, failed with "no restaurants found". Transcripts showed the model calling `search_restaurants` with `query=paneer biryani` or `query=light lunch`. **Root cause:** the server required the whole string to appear inside one dish name, so multi-word and descriptive queries matched nothing. Intent 5 then never built a cart and never reached the Rs 2,000 warning.
@@ -161,7 +176,7 @@ cd backend && uv run pytest -q                      # backend
 docker run --rm -v "$PWD/frontend":/app -w /app node:22-alpine sh -c "npm install && npm test -- --run"   # frontend, no Node on the host
 ```
 
-Backend: 159 tests (pytest, Hypothesis). Frontend: 72 tests (Vitest).
+Backend: 188 tests (pytest, Hypothesis). Frontend: 73 tests (Vitest).
 
 | Layer | Covers |
 |---|---|

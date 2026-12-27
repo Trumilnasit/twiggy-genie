@@ -97,7 +97,7 @@ def test_list_has_title_preview_count_and_newest_first(session):
     user = make_user(session)
     older, _ = turn(session, user, FixedReply("Here are two options."), "I want something warm for dinner please")
     newer, _ = turn(session, user, FixedReply("Done."), "Veg dinner under 300")
-    turn(session, user, FixedReply("Anything else?"), "make it two", conv=older)  # touches the older one last
+    turn(session, user, FixedReply("Anything else?"), "and add a veg starter too", conv=older)  # touches the older one last
     listed = convs.list_conversations(session, user)
     assert [c["id"] for c in listed] == [older.id, newer.id]
     assert listed[0]["title"] == "I want something warm for dinner please"

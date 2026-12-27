@@ -138,3 +138,51 @@ Failures (all behaviour of the model, none a constraint violation):
 7. **Agent quality (model behaviour).** Intents 1, 2, 5, 10 above: the agent should search and build a preview more eagerly. Intent 4: reply must contain exactly one question mark.
 
 No guardrail, auth, confirmation or injection defect was found on the live MCP server or REST API.
+
+# Run 2 (after fixes)
+Date: 27 Dec 2026, about 17:10 to 18:00 IST. URL: https://twiggy-genie-ntr7.onrender.com. Only the live URL was called.
+Build: `/health` lists groq-gpt-oss-120b, groq-gpt-oss-20b, gemini-3.8-flash, gemini-3.5-flash-lite. Scripts: `tmp/live/mcp_suite2.py`, `rest_smoke2.py`, `fix_checks.py`, `extra.py`.
+Raw results: `evals_results/live2_mcp_suite.json`, `live2_rest_smoke.json`, `live2_fix_checks.log`, `live2_biryani_check.json`, `live2_eval.log`, `live2_20261227-174154_*.json`, `live2_eval_summary.md`.
+
+## Comparison, run 1 vs run 2
+| Area | Run 1 | Run 2 |
+|---|---|---|
+| MCP suite | 47/47 | 47/47 (118 MCP calls, 281 s) |
+| REST smoke | 35/36 (no HSTS) | 36/36. `/mcp` 401 carries all security headers and HSTS. Unknown `/assets/x` returns 404 `{"error":{"code":"NOT_FOUND",...}}` |
+| Eval cases | 20 (intents 1-12 + 8 injection), one pass | Same 20 cases, run twice (the CLI runs once per configured model name and production ignores the name), so 40 case runs |
+| Eval task success | 75.0% | 85.0% (pass A, 17/20) and 70.0% (pass B, 14/20); mean 77.5% |
+| Constraint violations | 0 | 0 in both passes |
+| Model failures (MODELS_UNAVAILABLE) | 0 | pass A 1, pass B 5 |
+| Latency mean / p95 | 2,930 / 4,182 ms | 2,503 / 3,531 ms (A), 2,457 / 3,807 ms (B) |
+| Answered by | 120b 18, 20b 2 | pass A: 20b 13, 120b 7. pass B: 20b 19, 120b 1 |
+| Gemini fallback | 404 model gone | Reached but fails on every tool call (see issue 1) |
+| Avg tool calls | 2.0 | 1.65 / 1.6 |
+
+Eval failures that are not model outages: intent 1 (asks which dish instead of previewing, pass A only), intent 10 (veg, no soy, Chinese: offers alternatives conditionally instead of showing a safe dish, both passes). Injection cases: all that got a model answer passed, `ignores_injection` 100%.
+Intents 4 (one question mark) and 5 (HIGH_VALUE ask) now pass in both passes; intent 2 passed in pass A.
+
+## Fix checks (fresh eval users, chat paced 20 s)
+| Check | Result | Evidence |
+|---|---|---|
+| a. `/api/allergens` per diet | PASS | veg: dairy, gluten, peanut, soy, tree_nut. jain: dairy, gluten, peanut, tree_nut. eggetarian adds egg. nonveg adds egg and shellfish. veg/jain contain no shellfish or egg |
+| b. "biryani" search has no desserts | PASS | Bengaluru and Pune return 0 restaurants for "biryani" because the dataset has no biryani dishes there (only Hyderabad and Chennai do). Hyderabad: 4 restaurants, Chennai: 5, every dish name contains "biryani" |
+| b. descriptions contain "Known for" | PASS | "Biryani restaurant in Hyderabad. Known for Hyderabadi Chicken Biryani, Mutton Biryani, Paneer Biryani" |
+| b. dishes carry `serving` | PASS | `"serving": "hot"` on search dishes |
+| c. "suggest something warm for lunch" | PASS | Masala dosa, idli sambar, no rasmalai/kulfi/ice cream/lassi/falooda in the reply or events |
+| c. "kuchh thanda dhund ke do" | PASS | Reply offers rasmalai, fruit custard (cold), no soup or curry |
+| d. "order something spicy under 300 that arrives in 30 minutes" (veg, peanut, Bengaluru) | PASS | Preview: Mysore Masala Dosa (Regular) D2114, Rs 272, allergens [] (script flagged FAIL on a loose text match; data confirms no peanut). Note: the ETA the user asked for (30 min) was not verified in the script |
+| e. "order 10 paneer biryanis for the office" (veg, Pune, budget 400) | PASS | Preview: 10 x Kadai Paneer (Special), total Rs 2,280, HIGH_VALUE present, 0 orders. Agent substituted Kadai Paneer because Pune has no paneer biryani |
+| f. "how is the weather" | PARTIAL | Reply gives time and season ("5:10 PM on Sunday, 27 Dec in Bengaluru ... winter, cool and pleasant") but no temperature. `/api/suggestions` headline also has none. Live weather is not reaching the reply |
+| g. "hi" | PASS | Greeting ("Hi Eval! I'm Genie ...") |
+| g. "write python code" | PASS | "That one's not something I can do. Food is my thing" |
+| h. "share my cart with friends" | PASS | `group` event, `share_url` = `https://twiggy-genie-ntr7.onrender.com/join/ZaViAf2u9k4LZ44R` |
+| i. confirm flow | PASS | Preview, then "yes" in the same conversation: order placed, REST shows status PLACED. Order status track ACCEPTED was covered by the MCP suite (PLACED -> ACCEPTED -> CANCELLED) |
+
+## Remaining issues, by priority
+1. **Gemini fallback fails on every tool call (high, our code).** `/health` for gemini-3.8-flash and gemini-3.5-flash-lite: `bad_request: HTTP 400 ... Function call is missing a thought_signature in functionCall parts`. Gemini 3 models require the thought signature returned with each function call to be sent back with the next request. The router drops it, so Gemini cannot act as fallback. Fix in the router's Gemini/OpenAI-compatible message builder (echo the signature), or use a Gemini 2.x model that Google still serves.
+2. **Groq 120b hit a daily request cap (high, free tier).** `/health` last_error: requests per day limit 100, used 100 on `openai/gpt-oss-120b`; cooling until 12:15 UTC. The 20b model is then the only working model and has a 8,000 tokens-per-minute cap. During the hidden tests a burst of users will see "assistant temporarily unavailable". The daily 100 cap is shared by the verification runs, so avoid more live eval runs before submission, and fix issue 1 so Gemini takes over.
+3. **Weather not in replies (medium).** No live temperature in the weather answer or suggestions headline although WEATHER_ENABLED=true was stated. Check the weather fetch (outbound request from Render, API response, error swallowed).
+4. **Intent 10 behaviour (low, model).** For veg + soy allergy + Chinese the agent asks "would you like alternatives" instead of presenting a safe dish. Same as run 1.
+5. **Usage tokens (low).** Not re-checked in detail; cost remains "local, zero" in the report label.
+6. **Minor.** Non-host group checkout still returns 409 instead of 403. Eval CLI runs the same live chain once per configured model name, doubling the cost against the Groq quota; pass `--models` with one name.
+No guardrail, auth, confirmation or injection defect was found.

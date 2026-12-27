@@ -1,0 +1,182 @@
+[
+  {
+    "check": "GET / is HTML",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "check": "security headers on /",
+    "status": "PASS",
+    "detail": "[]"
+  },
+  {
+    "check": "HSTS header",
+    "status": "PASS",
+    "detail": "max-age=31536000; includeSubDomains"
+  },
+  {
+    "check": "/health ok",
+    "status": "PASS",
+    "detail": "production"
+  },
+  {
+    "check": "SPA route /login",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "SPA route /signup",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "SPA route /join/abc",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "SPA route /browse",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "SPA route /orders",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "/api/nope JSON 404",
+    "status": "PASS",
+    "detail": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Unknown API path.\",\"details\":{},\"hint\":\"\"}}"
+  },
+  {
+    "check": "/api/suggestions needs auth",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "check": "/mcp without token 401",
+    "status": "PASS",
+    "detail": "401"
+  },
+  {
+    "check": "eval token: unknown city rejected",
+    "status": "PASS",
+    "detail": "422 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Unknown city: 'Atlantis'\",\"details\":{\"field\":\"city\"},\"hint\":\"\"}}"
+  },
+  {
+    "check": "eval token: unknown diet rejected",
+    "status": "PASS",
+    "detail": "422 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Diet must be one of veg, eggetarian, nonveg, jain.\",\"details\":{\"field\":\"d"
+  },
+  {
+    "check": "signup",
+    "status": "PASS",
+    "detail": "{\"token\":\"nKkdxJCS5svQ3Xp9NUZRjYB47Fv4M6BmRBqymfeNW0A\",\"user\":{\"id\":\"ff095e1e-0185-4063-9b07-d01ace5f4548\",\"email\":\"smoke1798371372@example.com\",\"is_e"
+  },
+  {
+    "check": "duplicate signup rejected",
+    "status": "PASS",
+    "detail": "422"
+  },
+  {
+    "check": "wrong password rejected",
+    "status": "PASS",
+    "detail": "401"
+  },
+  {
+    "check": "login",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "neighbourhoods for Pune",
+    "status": "PASS",
+    "detail": "6"
+  },
+  {
+    "check": "onboarding PUT /api/profile",
+    "status": "PASS",
+    "detail": "{\"name\": \"Smoke Test\", \"onboarded\": true, \"address_line\": \"\", \"city\": \"Pune\", \"neighbourhood\": \"Viman Nagar\", \"address\": \"Viman Nagar, Pune\", \"lat\": 18.5679, \"lng\": 73.9143, \"diet\": \"jain\", \"allergens"
+  },
+  {
+    "check": "profile: unknown allergen rejected",
+    "status": "PASS",
+    "detail": "422 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Unknown allergen: 'kryptonite'\",\"details\":{\"field\":\"a"
+  },
+  {
+    "check": "/api/suggestions with token",
+    "status": "PASS",
+    "detail": "{\"period\":\"snacks\",\"season\":\"winter\",\"headline\":\"It's winter season in Pune - how about something warm?\",\"prompts\":[\"Something warm for lunch\",\"Find a"
+  },
+  {
+    "check": "/api/restaurants",
+    "status": "PASS",
+    "detail": "200"
+  },
+  {
+    "check": "group create",
+    "status": "PASS",
+    "detail": "{\"id\":\"3a00102c-2019-4341-b1c4-62566e7171c3\",\"status\":\"OPEN\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"host\":{\"name\":\"Eval user\"},\"invite_code\":\"Eeiv5mad9CBrJzjF\",\"share_url\":\"/join/Eeiv"
+  },
+  {
+    "check": "group has id and invite code",
+    "status": "PASS",
+    "detail": "['id', 'status', 'restaurant', 'host', 'invite_code', 'share_url', 'expires_at', 'members', 'total', 'your_member_id', 'is_host', 'order_id', 'review']"
+  },
+  {
+    "check": "public invite info (no secrets)",
+    "status": "PASS",
+    "detail": "{\"host_name\":\"Eval\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"status\":\"OPEN\",\"expires_at\":\"2026-12-27T13:36:30.089979+00:00\"}"
+  },
+  {
+    "check": "friend joins",
+    "status": "PASS",
+    "detail": "{\"id\":\"3a00102c-2019-4341-b1c4-62566e7171c3\",\"status\":\"OPEN\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"host\":{\"name\":\"Eval user\"},\"invite_code\":\"Eeiv5mad9CBrJzjF\",\"share_url\":\"/join/Eeiv"
+  },
+  {
+    "check": "friend's unsafe dish rejected (per-member guardrail)",
+    "status": "PASS",
+    "detail": "409 {\"error\":{\"code\":\"DIET_CONFLICT\",\"message\":\"Chocolate Brownie: Does not fit your veg diet.\",\"details\":{\"dish_id\":\"D0752\""
+  },
+  {
+    "check": "friend adds safe dish",
+    "status": "PASS",
+    "detail": "{\"id\":\"3a00102c-2019-4341-b1c4-62566e7171c3\",\"status\":\"OPEN\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"host\":{\"name\":\"Eval user\"},\"invite_code\":\"Eeiv5mad9CBrJzjF\",\"share_url\":\"/join/Eeiv"
+  },
+  {
+    "check": "host adds dish",
+    "status": "PASS",
+    "detail": "{\"id\":\"3a00102c-2019-4341-b1c4-62566e7171c3\",\"status\":\"OPEN\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"host\":{\"name\":\"Eval user\"},\"invite_code\":\"Eeiv5mad9CBrJzjF\",\"share_url\":\"/join/Eeiv"
+  },
+  {
+    "check": "non-host checkout rejected",
+    "status": "PASS",
+    "detail": "409 {\"error\":{\"code\":\"NOT_GROUP_HOST\",\"message\":\"Only the host can do this.\",\"details\":{},\"hint\":\"Ask th"
+  },
+  {
+    "check": "host checkout",
+    "status": "PASS",
+    "detail": "{\"id\":\"3a00102c-2019-4341-b1c4-62566e7171c3\",\"status\":\"LOCKED\",\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"host\":{\"name\":\"Eval user\"},\"invite_code\":\"Eeiv5mad9CBrJzjF\",\"share_url\":\"/join/Eeiv5mad9CBrJzjF\",\"expires_at\":\"2026-12-27T13:36:30.089979+00:00\",\"members\":[{\"member_id\":\"a6e9e8e3-be"
+  },
+  {
+    "check": "group place with fake id rejected",
+    "status": "PASS",
+    "detail": "409 {\"error\":{\"code\":\"CONFIRMATION_NOT_FOUND\",\"message\":\"No such confirmation.\",\"details\":{},\"hint\":\"Che"
+  },
+  {
+    "check": "group place",
+    "status": "PASS",
+    "detail": "{\"order_id\":\"df89604d-06dc-458a-853c-821102175821\",\"status\":\"PLACED\",\"eta_minutes\":51,\"total\":561,\"restaurant\":{\"id\":\"R031\",\"name\":\"Biryani Express 31\"},\"address\":\"City Centre, Bengaluru\",\"placed_at\":\"2026-12-27T11:36:33.562162+00:00\"}"
+  },
+  {
+    "check": "host has the order, friend does not",
+    "status": "PASS",
+    "detail": "1"
+  },
+  {
+    "check": "bad token on REST is 401",
+    "status": "PASS",
+    "detail": ""
+  }
+]

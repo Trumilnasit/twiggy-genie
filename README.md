@@ -3,7 +3,7 @@
 Twiggy Genie lets you order food from any AI assistant (Claude Desktop, Cursor, MCP Inspector) over MCP, or from Twiggy's own chat, with safety rules enforced in code instead of in a prompt. Allergens, diet, budget and the Rs 2,000 re-confirmation are checked by the server, so a wrong model answer cannot place an unsafe order.
 
 - Live link: `https://twiggy-genie-ntr7.onrender.com`
-- Repository: `<REPO_URL>` (placeholder: replace with the public GitHub repo link)
+- Repository: `https://github.com/Trumilnasit/twiggy-genie` (placeholder: replace with the public GitHub repo link)
 
 **What I built**
 1. A commerce API (120 restaurants, 3,000 dishes, 6 cities, carts, orders, an order-status simulator) and an MCP server at `/mcp` with 8 typed tools.

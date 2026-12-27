@@ -1,0 +1,17 @@
+# Dev override: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# Node runs only in this container, never on the host.
+services:
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host"
+    volumes:
+      - ./frontend:/app
+      # Keep container-built node_modules off the host folder.
+      - web_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - app
+volumes:
+  web_node_modules:

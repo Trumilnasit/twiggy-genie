@@ -1,0 +1,254 @@
+[
+  {
+    "city": "Bengaluru",
+    "name": "City Centre",
+    "lat": 12.96194,
+    "lng": 77.59591,
+    "is_central": true
+  },
+  {
+    "city": "Bengaluru",
+    "name": "Indiranagar",
+    "lat": 12.9719,
+    "lng": 77.6412,
+    "is_central": false
+  },
+  {
+    "city": "Bengaluru",
+    "name": "Koramangala",
+    "lat": 12.9352,
+    "lng": 77.6245,
+    "is_central": false
+  },
+  {
+    "city": "Bengaluru",
+    "name": "Jayanagar",
+    "lat": 12.9308,
+    "lng": 77.5838,
+    "is_central": false
+  },
+  {
+    "city": "Bengaluru",
+    "name": "Malleshwaram",
+    "lat": 13.0035,
+    "lng": 77.5647,
+    "is_central": false
+  },
+  {
+    "city": "Bengaluru",
+    "name": "Whitefield",
+    "lat": 12.96617,
+    "lng": 77.67885,
+    "is_central": false
+  },
+  {
+    "city": "Mumbai",
+    "name": "City Centre",
+    "lat": 19.0527,
+    "lng": 72.87125,
+    "is_central": true
+  },
+  {
+    "city": "Mumbai",
+    "name": "Bandra",
+    "lat": 19.0596,
+    "lng": 72.8295,
+    "is_central": false
+  },
+  {
+    "city": "Mumbai",
+    "name": "Andheri",
+    "lat": 19.1136,
+    "lng": 72.8697,
+    "is_central": false
+  },
+  {
+    "city": "Mumbai",
+    "name": "Dadar",
+    "lat": 19.0178,
+    "lng": 72.8478,
+    "is_central": false
+  },
+  {
+    "city": "Mumbai",
+    "name": "Powai",
+    "lat": 19.1176,
+    "lng": 72.906,
+    "is_central": false
+  },
+  {
+    "city": "Mumbai",
+    "name": "Colaba",
+    "lat": 18.9767,
+    "lng": 72.84181,
+    "is_central": false
+  },
+  {
+    "city": "Delhi",
+    "name": "City Centre",
+    "lat": 28.62273,
+    "lng": 77.2159,
+    "is_central": true
+  },
+  {
+    "city": "Delhi",
+    "name": "Connaught Place",
+    "lat": 28.6315,
+    "lng": 77.2167,
+    "is_central": false
+  },
+  {
+    "city": "Delhi",
+    "name": "Saket",
+    "lat": 28.54207,
+    "lng": 77.20826,
+    "is_central": false
+  },
+  {
+    "city": "Delhi",
+    "name": "Dwarka",
+    "lat": 28.60645,
+    "lng": 77.12559,
+    "is_central": false
+  },
+  {
+    "city": "Delhi",
+    "name": "Rohini",
+    "lat": 28.67709,
+    "lng": 77.14754,
+    "is_central": false
+  },
+  {
+    "city": "Delhi",
+    "name": "Lajpat Nagar",
+    "lat": 28.5677,
+    "lng": 77.2433,
+    "is_central": false
+  },
+  {
+    "city": "Hyderabad",
+    "name": "City Centre",
+    "lat": 17.38175,
+    "lng": 78.45808,
+    "is_central": true
+  },
+  {
+    "city": "Hyderabad",
+    "name": "Banjara Hills",
+    "lat": 17.4126,
+    "lng": 78.4482,
+    "is_central": false
+  },
+  {
+    "city": "Hyderabad",
+    "name": "Jubilee Hills",
+    "lat": 17.4326,
+    "lng": 78.4071,
+    "is_central": false
+  },
+  {
+    "city": "Hyderabad",
+    "name": "Gachibowli",
+    "lat": 17.4213,
+    "lng": 78.38407,
+    "is_central": false
+  },
+  {
+    "city": "Hyderabad",
+    "name": "Madhapur",
+    "lat": 17.44013,
+    "lng": 78.39932,
+    "is_central": false
+  },
+  {
+    "city": "Hyderabad",
+    "name": "Secunderabad",
+    "lat": 17.4399,
+    "lng": 78.4983,
+    "is_central": false
+  },
+  {
+    "city": "Pune",
+    "name": "City Centre",
+    "lat": 18.51207,
+    "lng": 73.86963,
+    "is_central": true
+  },
+  {
+    "city": "Pune",
+    "name": "Koregaon Park",
+    "lat": 18.5362,
+    "lng": 73.8939,
+    "is_central": false
+  },
+  {
+    "city": "Pune",
+    "name": "Kothrud",
+    "lat": 18.5074,
+    "lng": 73.8077,
+    "is_central": false
+  },
+  {
+    "city": "Pune",
+    "name": "Viman Nagar",
+    "lat": 18.5679,
+    "lng": 73.9143,
+    "is_central": false
+  },
+  {
+    "city": "Pune",
+    "name": "Hinjewadi",
+    "lat": 18.55563,
+    "lng": 73.79767,
+    "is_central": false
+  },
+  {
+    "city": "Pune",
+    "name": "Hadapsar",
+    "lat": 18.5089,
+    "lng": 73.926,
+    "is_central": false
+  },
+  {
+    "city": "Chennai",
+    "name": "City Centre",
+    "lat": 13.06303,
+    "lng": 80.26685,
+    "is_central": true
+  },
+  {
+    "city": "Chennai",
+    "name": "T. Nagar",
+    "lat": 13.0418,
+    "lng": 80.2341,
+    "is_central": false
+  },
+  {
+    "city": "Chennai",
+    "name": "Adyar",
+    "lat": 13.0012,
+    "lng": 80.2565,
+    "is_central": false
+  },
+  {
+    "city": "Chennai",
+    "name": "Anna Nagar",
+    "lat": 13.085,
+    "lng": 80.2101,
+    "is_central": false
+  },
+  {
+    "city": "Chennai",
+    "name": "Velachery",
+    "lat": 12.99313,
+    "lng": 80.22497,
+    "is_central": false
+  },
+  {
+    "city": "Chennai",
+    "name": "Mylapore",
+    "lat": 13.0368,
+    "lng": 80.2676,
+    "is_central": false
+  }
+]

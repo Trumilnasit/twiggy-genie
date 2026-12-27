@@ -1,0 +1,26 @@
+# Render Blueprint: one Docker web service. Database is Neon (external), so DATABASE_URL is set in the dashboard.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SIMULATOR_MODE
+        value: demo
+      - key: MODELS_CONFIG
+        value: models.hosted.yaml
+      - key: WEATHER_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_BASE_URL
+        sync: false

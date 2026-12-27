@@ -1,0 +1,35 @@
+# Hosted chain for production (MODELS_CONFIG=models.hosted.yaml). First = preferred; failover is automatic.
+# Keys come from the env vars named in api_key_env. A model whose key is unset is skipped.
+# Prices are approximate public list prices per 1M tokens (USD), used only for the cost numbers; check the vendor pages.
+models:
+  - name: groq-gpt-oss-120b
+    provider: openai_compatible
+    base_url: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-120b
+    api_key_env: GROQ_API_KEY
+    timeout_s: 45
+    native_tools: true
+    price_input_per_mtok: 0.15
+    price_output_per_mtok: 0.75
+    extra: {reasoning_effort: low}  # Groq accepts low/medium/high for gpt-oss
+  - name: groq-gpt-oss-20b
+    provider: openai_compatible
+    base_url: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-20b
+    api_key_env: GROQ_API_KEY
+    timeout_s: 45
+    native_tools: true
+    price_input_per_mtok: 0.075
+    price_output_per_mtok: 0.30
+    extra: {reasoning_effort: low}
+  # Check the free model list in Google AI Studio; change `model` if gemini-2.5-flash is not offered on your key.
+  - name: gemini-2.5-flash
+    provider: openai_compatible
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    model: gemini-2.5-flash
+    api_key_env: GEMINI_API_KEY
+    timeout_s: 45
+    native_tools: true
+    stream_usage: false  # not documented for Gemini's OpenAI endpoint, so not sent
+    price_input_per_mtok: 0.30
+    price_output_per_mtok: 2.50

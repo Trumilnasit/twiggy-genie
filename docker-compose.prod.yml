@@ -1,0 +1,10 @@
+# Production override: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Secrets (POSTGRES_PASSWORD, provider keys) come from the environment or .env, never from this file.
+services:
+  db:
+    restart: unless-stopped
+  app:
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      SIMULATOR_MODE: demo

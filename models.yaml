@@ -1,0 +1,46 @@
+# Model chain, in priority order (first = preferred). Edit and restart to change.
+# ${OLLAMA_BASE_URL:-...} reads that env var and falls back to the default (set it to http://localhost:11434/v1 off Docker).
+# Every model must support native tool calling. Keys are read from the env var named in api_key_env.
+models:
+  - name: local-qwen3-14b
+    provider: openai_compatible
+    base_url: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+    model: qwen3:14b
+    api_key_env: null
+    timeout_s: 180
+    native_tools: true
+    extra: {reasoning_effort: none}
+
+  - name: local-gpt-oss-20b
+    provider: openai_compatible
+    base_url: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+    model: gpt-oss:20b
+    api_key_env: null
+    timeout_s: 180
+    native_tools: true
+    extra: {reasoning_effort: low}
+
+  # TO BE ENABLED on the personal machine (needs the key in .env). Hosted entries go first there.
+  # - name: groq-gpt-oss-120b
+  #   provider: openai_compatible
+  #   base_url: https://api.groq.com/openai/v1
+  #   model: openai/gpt-oss-120b
+  #   api_key_env: GROQ_API_KEY
+  #   timeout_s: 30
+  #   native_tools: true
+  #
+  # - name: openrouter-free
+  #   provider: openai_compatible
+  #   base_url: https://openrouter.ai/api/v1
+  #   model: openai/gpt-oss-120b:free   # check current free model ids on OpenRouter
+  #   api_key_env: OPENROUTER_API_KEY
+  #   timeout_s: 30
+  #   native_tools: true
+  #
+  # - name: gemini-flash
+  #   provider: openai_compatible
+  #   base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+  #   model: gemini-2.0-flash
+  #   api_key_env: GEMINI_API_KEY
+  #   timeout_s: 30
+  #   native_tools: true
